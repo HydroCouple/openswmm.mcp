@@ -13,7 +13,7 @@ file, or in the Claude Code MCP server configuration.
 | `OPENSWMM_MCP_TRANSPORT` | `str` | `"stdio"` | Transport mode: `"stdio"`, `"http"`, or `"sse"`. |
 | `OPENSWMM_MCP_HTTP_PORT` | `int` | `8080` | Port for HTTP/SSE transport (ignored for stdio). |
 | `OPENSWMM_MCP_LOG_LEVEL` | `str` | `"INFO"` | Logging level: `DEBUG`, `INFO`, `WARNING`, `ERROR`. |
-| `OPENSWMM_MCP_TOOLSETS` | `str` | `"core"` | Tool sets to register: `core` (15 tools), `gym` (5 tools), `platform` (8 tools) and `ledger` (3 tools), comma-separated. |
+| `OPENSWMM_MCP_TOOLSETS` | `str` | `"core"` | Tool sets to register: `core` (16 tools), `gym` (5 tools), `platform` (9 tools) and `ledger` (3 tools), comma-separated. |
 | `OPENSWMM_MCP_PLATFORM_URL` | `str` | `None` | The hydrocouple.platform control plane (platform toolset). |
 | `OPENSWMM_MCP_PLATFORM_TOKEN` | `str` | `None` | An agent session credential (`hcps_...`) for the platform toolset. |
 | `OPENSWMM_MCP_PLATFORM_PROJECT_ID` | `str` | `None` | The platform project used when a tool call names none. |
@@ -25,12 +25,12 @@ file, or in the Claude Code MCP server configuration.
 
 ## Tool sets
 
-The default `core` set is 15 tools, about 12k characters of definitions.
-`core,gym` adds the five `gym_*` tools (about 17k characters in all) and needs
+The default `core` set is 16 tools, about 16k characters of definitions.
+`core,gym` adds the five `gym_*` tools (about 21k characters in all) and needs
 the `gym` extra (`pip install 'openswmm.mcp[gym]'`); if the extra is missing,
 the server refuses to start and names it.
 
-`core,platform` adds the eight `platform_*` tools (`platform_finding` also needs the
+`core,platform` adds the nine `platform_*` tools (`platform_finding` also needs the
 `ontology` extra) and needs the `platform` extra
 (`pip install 'openswmm.mcp[platform]'`) with `OPENSWMM_MCP_PLATFORM_URL`,
 `OPENSWMM_MCP_PLATFORM_TOKEN` (an agent session credential, `hcps_...`, never a person's

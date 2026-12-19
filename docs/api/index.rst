@@ -83,6 +83,14 @@ Addressing, value coercion and JSON serialization over ``openswmm.engine.catalog
    :undoc-members:
    :show-inheritance:
 
+openswmm_mcp.project
+~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: openswmm_mcp.project
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 openswmm_mcp.resources
 ~~~~~~~~~~~~~~~~~~~~~~
 
@@ -114,6 +122,14 @@ openswmm_mcp.tools.results
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. automodule:: openswmm_mcp.tools.results
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+openswmm_mcp.tools.scenario
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: openswmm_mcp.tools.scenario
    :members:
    :undoc-members:
    :show-inheritance:

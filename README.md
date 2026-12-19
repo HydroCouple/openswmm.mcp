@@ -6,7 +6,7 @@
 
 ![PyPI](https://img.shields.io/pypi/v/openswmm-mcp)
 ![Python](https://img.shields.io/pypi/pyversions/openswmm-mcp)
-![CI](https://github.com/HydroCouple/openswmm.mcp/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/HydroCouple/openswmm.mcp/actions/workflows/unit_testing.yml/badge.svg)
 ![Docs](https://github.com/HydroCouple/openswmm.mcp/actions/workflows/docs.yml/badge.svg)
 ![License](https://img.shields.io/pypi/l/openswmm-mcp)
 
@@ -24,7 +24,7 @@
 
 ## Features
 
-The server exposes **15 core tools**. Operators can enable the gym (5 tools), platform (8 tools) and ledger (3 tools) independently, plus `run_python` over stdio.
+The server exposes **16 core tools**. Operators can enable the gym (5 tools), platform (9 tools) and ledger (3 tools) independently, plus `run_python` over stdio.
 
 Six generic tools (`describe`, `find`, `get`, `set`, `inspect`, `call`) reach every
 property and method of the engine through its machine-readable catalog
@@ -34,14 +34,17 @@ new tool code.
 - **Sessions and runs** -- `open_model`, `run`, `session`, `save`
 - **Catalog access** -- `describe`, `find`, `get`, `set`, `inspect` (methods that only
   read), `call` (methods that change something), `edit`
+- **Scenarios** -- `scenario`: commits, named scenarios, comparisons, reverts and patches
+  of a model kept as a GeoPackage project (`.gpkg`)
 - **Results** -- `timeseries`, `report`, `compare`, `export`
 - **Gym** (`OPENSWMM_MCP_TOOLSETS=core,gym`) -- `gym_describe`, `gym_config`,
   `gym_env`, `gym_job`, `gym_score`
 - **Platform** (`OPENSWMM_MCP_TOOLSETS=core,platform`) -- `platform_targets`,
   `platform_session`, `platform_model`, `platform_estimate`, `platform_run`,
-  `platform_job`, `platform_results`, `platform_finding`: submit runs to
-  hydrocouple.platform under an agent session's budget, read their results provenance
-  first, and record an answer whose every number is checked against the run summary
+  `platform_job`, `platform_results`, `platform_finding`, `platform_study`: submit runs and
+  optimization studies to hydrocouple.platform under an agent session's budget, read their
+  results provenance first, and record an answer whose every number is checked against the
+  run summary
 - **Ledger** (`OPENSWMM_MCP_TOOLSETS=core,ledger`) -- `tally` commits a finished run's
   facts to a salted hash tree and checks narratives claim by claim; `sources` and `locate`
   record and query the files a model was built from and what they say about each element
@@ -59,7 +62,7 @@ mapping.
 
 - **Resources** for the engine catalog (`swmm://catalog`, `swmm://catalog/{target}`),
   sessions and bundled skills
-- **Workflow prompts and bundled skills** for capacity assessment, calibration, operational optimization, verified narratives and model provenance
+- **Workflow prompts and bundled skills** for capacity assessment, calibration, operational optimization, scenario management, verified narratives and model provenance
 - **OAuth/JWT authentication** for HTTP transport via `fastmcp[auth]`
 - **Progress reporting** for long runs and **multi-session management**
 
@@ -83,7 +86,7 @@ Spatial queries for the ledger (`locate` with a point or buffer, `sources` with 
 ### Requirements
 
 - Python 3.10+
-- `openswmm >= 6.0.0a4.dev1` built with `openswmm.engine.catalog` (the OpenSWMM engine Python bindings)
+- `openswmm >= 6.0.0a4` (the OpenSWMM engine Python bindings), built with `openswmm.engine.catalog` and GeoPackage support
 - `fastmcp >= 3.2, < 4`
 - `pydantic >= 2.0`
 - `numpy >= 1.21`
@@ -156,7 +159,7 @@ Claude: [report(name="flooding")] 6 nodes flooded; J10 worst: 231,937 ft3 over 2
 User:  What if we upsize C10, the conduit leaving J10, to 3 ft?
 
 Claude: [open_model(session_id="upsize")]
-        [set(kind="link.xsect", changes=[{"id": "C10", "field": "g1", "value": 3.0}])]
+        [set(kind="link", changes=[{"id": "C10", "field": "xsect", "value": ["CIRCULAR", 3.0, 0, 0, 0]}])]
         [run] [compare(a="default", b="upsize", kind="node", variable="depth")]
         Reports the change in peak depth and flood volume at each node.
 ```
@@ -170,6 +173,7 @@ Claude: [open_model(session_id="upsize")]
 | `swmm://sessions` | Open sessions |
 | `swmm://session/{id}/summary` | Counts, options, time window and files of one session |
 | `swmm://skills`, `swmm://skills/{name}` | Bundled skills |
+| `swmm://ontology/context` | The water ontology's agent context |
 
 ## Available Prompts
 
@@ -180,8 +184,10 @@ Claude: [open_model(session_id="upsize")]
 | `compare_scenarios` | Side-by-side comparison of two simulation sessions | `session_a`, `session_b` |
 | `design_review` | Check model against design standards | `session_id`, `standard` (optional) |
 | `what_if` | Set up and evaluate a what-if scenario | `session_id`, `description` |
+| `manage_scenarios` | Record a change to a `.gpkg` project as a scenario | `project_path`, `description` (optional) |
 | `build_simple_model` | Guided construction of a model from a text description | `description` |
 | `explain_results` | Plain-language result explanation for stakeholders | `session_id` |
+| `verified_narrative` | Results narrative whose every number is checked (ledger toolset) | `session_id` |
 | `use_skill` | Load a bundled skill's instructions | `skill_name` |
 
 ## Configuration
@@ -195,7 +201,11 @@ All settings are controlled via environment variables with the `OPENSWMM_MCP_` p
 | `OPENSWMM_MCP_TRANSPORT` | `"stdio"` | Transport protocol: `stdio`, `http`, or `sse` |
 | `OPENSWMM_MCP_HTTP_PORT` | `8080` | Port for HTTP/SSE transport |
 | `OPENSWMM_MCP_LOG_LEVEL` | `"INFO"` | Logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
-| `OPENSWMM_MCP_TOOLSETS` | `"core"` | Tool sets to register: `core`, `core,gym` for the gym tools, or `core,ledger` for the `tally`, `sources` and `locate` tools (combinable: `core,gym,ledger`) |
+| `OPENSWMM_MCP_TOOLSETS` | `"core"` | Tool sets to register, comma-separated: `core`, `gym`, `platform`, `ledger` |
+| `OPENSWMM_MCP_PLATFORM_URL` | `None` | The hydrocouple.platform control plane (platform toolset) |
+| `OPENSWMM_MCP_PLATFORM_TOKEN` | `None` | An agent session credential (`hcps_...`) for the platform toolset |
+| `OPENSWMM_MCP_PLATFORM_PROJECT_ID` | `None` | The platform project used when a tool call names none |
+| `OPENSWMM_MCP_LOCAL_MANIFESTS` | `false` | Write platform-format manifests for each local run (needs the `platform` extra) |
 | `OPENSWMM_MCP_ENABLE_PYTHON` | `false` | Register `run_python` (stdio transport only; runs code with the server's permissions) |
 | `OPENSWMM_MCP_OAUTH_ISSUER` | `None` | OAuth issuer URL for JWT validation |
 | `OPENSWMM_MCP_OAUTH_AUDIENCE` | `None` | Expected OAuth audience claim |
@@ -261,36 +271,25 @@ The documentation site uses [PyData Sphinx Theme](https://pydata-sphinx-theme.re
 ## Architecture
 
 ```
-                          MCP Client (Claude, etc.)
-                                    |
-                              MCP Protocol
-                                    |
-                        +-----------+-----------+
-                        |  FastMCP Root Server  |
-                        |  (openswmm-mcp)       |
-                        +-----------+-----------+
-                                    |
-          +-------+-------+--------+--------+---------+-------+--------+--------+
-          |       |       |        |        |         |       |        |        |
-     lifecycle  query  forcing  analysis  building editing hotstart spatial
-       (mcp)   (mcp)   (mcp)    (mcp)     (mcp)    (mcp)   (mcp)    (mcp)
-          |       |       |        |        |         |       |        |        |
-          +-------+-------+--------+--------+---------+-------+--------+--------+
-                                    |
-                           SessionManager
-                          /      |       \
-                     Session  Session  Session ...
-                        |
-               +--------+--------+
-               |        |        |
-            Solver   Nodes    Links   ...
-               |
-         openswmm.engine (C++ bindings)
+        MCP client (Claude, etc.)
+                  |  MCP protocol
+        FastMCP server (openswmm_mcp.server) ---- journal: one line per tool call
+                  |
+   +--------------+----------------+------------------+-------------------+
+   |              |                |                  |                   |
+ model.py      access.py       scenario.py        results.py       gym, platform,
+ open_model,   describe, find, scenarios and      timeseries,      ledger, run_python
+ run, session, get, set,       patches of a       report,          (optional)
+ save, edit    inspect, call   .gpkg project      compare, export
+   |              |                |                  |
+   +--------------+-- SessionManager (one Solver per session) --+
+                  |
+        openswmm.engine (Python API and catalog.json) -- C++ engine
 ```
 
-Each tool namespace is a separate `FastMCP` sub-server, mounted on the root server with a namespace prefix. The `SessionManager` manages concurrent simulation sessions, each wrapping an `openswmm.engine.Solver` instance and its associated domain accessors (nodes, links, subcatchments, gages, pollutants, mass balance, statistics, forcing, controls, spatial, quality, hot-start, and infrastructure).
-
-Resources and prompts are mounted without a namespace prefix to keep their URIs concise.
+The generic tools read the engine's catalog and dispatch to the live Python objects it
+describes, so there is no wrapper per engine function. See
+[the architecture page](docs/developer/architecture.md).
 
 ## Contributing
 

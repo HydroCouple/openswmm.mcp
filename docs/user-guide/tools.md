@@ -1,6 +1,6 @@
 # Tools
 
-The server registers 15 core tools. Optional toolsets add five gym tools, eight platform tools and three ledger tools. The stdio transport also supports the opt-in `run_python` tool.
+The server registers 16 core tools. Optional toolsets add 5 gym tools, 9 platform tools and 3 ledger tools. The stdio transport also supports the opt-in `run_python` tool.
 
 The engine exposes over a thousand functions. Instead of one tool per function,
 six generic tools (`describe`, `find`, `get`, `set`, `inspect`, `call`) read the engine's
@@ -13,21 +13,22 @@ features still have explicit boundaries (see below).
 
 | Tool | What it does |
 |---|---|
-| `open_model(path?, session_id, lenient)` | Open a `.inp` model into a session, or start an empty model when `path` is omitted. Returns counts, key options, the time window, file paths and parse warnings. |
+| `open_model(path?, session_id, lenient, mode)` | Open a `.inp` model or a `.gpkg` project into a session, or start an empty model when `path` is omitted. Returns counts, key options, the time window, file paths, warnings and input errors with their section and line. `mode="metadata"` or `"period"` reads only part of a large `.inp` (see below). |
 | `run(session_id, until, max_steps)` | Advance the simulation: `until="end"` (and write the report), an ISO datetime, or `"+<n>[s\|m\|h\|d]"`; `max_steps` for step-wise control. Reports progress; returns continuity errors when finished. |
-| `session(action, session_id, new_session_id)` | `list`, `state`, `close`, `clone` (hot-start state into a new session) or `reset` (reopen at the start). |
-| `save(session_id, path, format, profile)` | Write the model (`inp`, `gpkg`, `hdf5`), a hot-start file, or the report. `profile="SWMM5"` writes a SWMM 5 compatible `.inp`. |
-| `describe(topic, session_id)` | Discover the engine: element kinds, services, fields (type, units, read/write, lifecycle phases) and method signatures; `enum:<Name>`; `output` for time-series variables. |
+| `session(action, session_id, new_session_id, offset, limit)` | `list`, `state` (with a page of the input errors), `close`, `clone` (hot-start state into a new session) or `reset` (reopen at the start). |
+| `save(session_id, path, format, profile)` | Write the model (`inp`, `gpkg`, `hdf5`), a hot-start file, the report, or a project's uncommitted changes as a patch (`swmmpatch`). `profile="SWMM5"` writes a SWMM 5 compatible `.inp`. |
+| `describe(topic, session_id)` | Discover the engine: element kinds, services, fields (type, units, read/write, lifecycle phases) and method signatures; `enum:<Name>`; `output` for time-series variables; `capabilities` for what this engine build can do. |
 | `find(session_id, kind, pattern, type, where)` | List element IDs filtered by regex, subtype (`"STORAGE"`) and a field predicate (`"stats.max_depth > 2"`). |
-| `get(session_id, kind, fields, ids)` | Read fields as a table. All elements use the engine's bulk arrays where they exist. Works for services too (`kind="mass_balance"`). |
+| `get(session_id, kind, fields, ids, limit, offset)` | Read fields as a table. All elements use the engine's bulk arrays where they exist. Works for services too (`kind="mass_balance"`). |
 | `set(session_id, kind, changes)` | Write fields: `[{"id": "C1", "field": "roughness", "value": 0.015}]`. Each change is validated and reported individually. |
-| `inspect(session_id, target, method, args)` | Run a cataloged method that only reads (the engine catalog gives it the effect `read`), with the same targets as `call`. Marked read-only, so a client can approve it without approving changes. A method that changes something is refused and names `call`. |
-| `call(session_id, target, method, args)` | Run a cataloged method that changes the model or engine state, or reads or writes a file (effect `write`, `structural` or `file`), on a service (`"forcing"`), an element (`"node:OUT1.outfall"`), a standalone target (`"xsect"`, `"output"`, `"geopackage"`, `"hotstart"`, `"builder"`) or a function module (`"datetime"`). |
-| `edit(session_id, action, kind, ids, ...)` | Structural edits: `add`, `delete`, `preview_delete`, `rename`, `convert`. |
-| `timeseries(source, kind, ids, variable)` | Result series from a finished session or an `.out` file, peak-preserving downsampling; `variable="quality:TSS"` for pollutants. |
+| `inspect(session_id, target, method, args, offset, limit)` | Run a cataloged method that only reads (the engine catalog gives it the effect `read`), with the same targets as `call`. Marked read-only, so a client can approve it without approving changes. A method that changes something is refused and names `call`. |
+| `call(session_id, target, method, args, offset, limit)` | Run a cataloged method that changes the model or engine state, or reads or writes a file (effect `write`, `structural` or `file`), on a service (`"forcing"`), an element (`"node:OUT1.outfall"`), a standalone target (`"hotstart"`, `"builder"`, ...) or a function module (`"datetime"`). |
+| `edit(session_id, action, kind, ids, ...)` | Structural edits: `add`, `delete`, `preview_delete`, `rename`, `convert`, and `change_units` for the whole model. |
+| `scenario(session_id, action, ...)` | Version control for a session opened from a `.gpkg` project: commits, scenarios, milestones, comparisons, reverts and patches (see below). |
+| `timeseries(source, kind, ids, variable, start, end, max_points, live)` | Result series from a finished session, an `.out` or a 2D `.h5` file, with peak-preserving downsampling. `kind` is `node`, `link`, `subcatchment`, `system`, `cell` or `edge`; `variable="quality:TSS"` for pollutants. `live=true` reads a session that is still running. |
 | `report(session_id, name)` | `summary`, `mass_balance`, `flooding`, `capacity`, `storage`, `pumps`, `subcatchments`, `statistics`, `quality`, `2d`, `groundwater`. |
 | `compare(a, b, kind, variable)` | Two sessions, `.out` files or an observed CSV: per-element peak, volume, RMSE, NSE, bias and Kling-Gupta efficiency (openswmm.gymnasium's `rewards.fit`, the same code calibration objectives use). |
-| `export(session_id, path, kind, fields \| variable)` | Write a field table or a result series to CSV or JSON. |
+| `export(session_id, path, kind, fields \| variable, format, ref)` | Write a field table or a result series to CSV or JSON; from a project, one revision as `.inp` (`format="inp_revision"`) or its history as PROV-JSON (`format="prov"`). |
 
 ### Addressing
 
@@ -42,16 +43,20 @@ features still have explicit boundaries (see below).
   engine catalog marks `read` run through `inspect`; every other method runs through
   `call`. Each tool refuses the other's methods and names the right one. The read-only
   tools (`describe`, `find`, `get`, `inspect`, `timeseries`, `report`, `compare`) carry the
-  MCP read-only hint; `set`, `call` and `edit` carry the destructive hint.
-- **Long arrays**: `inspect` and `call` return at most 2,000 entries of an array and add
-  `"truncated": true` when one was cut.
+  MCP read-only hint; `set`, `call`, `edit` and `scenario` carry the destructive hint.
+- **Long results** come in pages. `inspect` and `call` return 2,000 entries of an array
+  unless `limit` says otherwise, and add `"truncated": true` when one was cut; `get`
+  returns 200 rows. When there is more, `next_offset` is the `offset` to read on from.
 - **Elements** in `inspect` and `call` are `<kind>:<id>[.<subview>]`; IDs may contain dots
   (`node:MH.1.outfall`).
+- **A conduit's section** is one field of the link, `[shape, g1, g2, g3, g4]`:
+  `{"id": "C1", "field": "xsect", "value": ["CIRCULAR", 3.0, 0, 0, 0]}`. `xsect.g1` and the
+  other parts are for reading.
 - **Standalone targets** take their constructor arguments in `args`: `xsect`
   takes `shape`, `geom1`..`geom4` and `units` (or a `from` spec such as
-  `{"method": "from_street", ...}`); `geopackage` and `hotstart` take `path`;
-  `output` reads the session's results unless given a `path`. The session
-  opens and closes these readers itself.
+  `{"method": "from_street", ...}`); `geopackage`, `hotstart` and `surface_output` take
+  `path`; `output`, `trace` and `heat_snapshot` read the session's results or network;
+  `builder` takes nothing. The session opens and closes these readers itself.
 - **Enums** are passed and returned by name (`"JUNCTION"`, `"PERSIST"`).
 - **Units** follow each catalog member, including fixed SI/temperature units; `describe(..., session_id=...)` and every
   `get` response name them (`ft`, `CFS`, `ft3`, ...).
@@ -83,6 +88,64 @@ Set `START_DATE` and `END_DATE`: the builder's defaults are not a runnable
 simulation window. `to_solver` is refused, because a built model runs only
 after it is written and opened.
 
+### Scenarios and patches of a project
+
+A model saved as a GeoPackage project keeps its history in the file. Make one with
+`save(session_id, "model.gpkg")` and open it with `open_model`; `scenario` then works on
+that session. The [scenario-management skill](resources.md) walks through it.
+
+| Action | Arguments | What it does |
+|---|---|---|
+| `status` | | The current scenario, its base revision and how the saved model differs from it |
+| `log` | `ref` | A revision and its ancestors, newest first, with message, author and runs |
+| `refs` | | Scenarios and milestones |
+| `compare` | `ref`, `to_ref` | Field-by-field differences; by default from the last commit to the saved model |
+| `patch_text` | `ref`, `to_ref`, `kinds`, `ids` | The same differences as patch text |
+| `run_revision` | `ref` (a run) | The revision a run was made from |
+| `journal_draft` | | A commit message drafted from the edit journal |
+| `commit` | `message` | Record the model as a revision; `changed` is false when there was nothing to record |
+| `create` | `name`, `ref`, `message` | Start a scenario |
+| `switch` | `ref`, `on_dirty` | Make a revision the model; `refuse` (the default) or `discard` uncommitted edits |
+| `revert` | `ref`, `message` | Add a revision that takes another one's changes back out |
+| `tag` | `name`, `ref`, `message` | Name a milestone |
+| `journal_append`, `journal_undo`, `journal_redo` | `message`, `kinds`, `ids` | Note an edit for the next commit message |
+| `enable`, `adopt` | | Start history in an older project; give its runs revisions |
+| `patch_create` | `path`, `ref`, `to_ref`, `kinds`, `ids` | Write a `.swmmpatch` file |
+| `check_patch` | `path`, `mode`, `reverse`, `resolutions` | Report what applying it would do |
+| `apply_patch` | the same, and `message` | Apply it, and commit it when `message` is given |
+
+- `ref` names a scenario, a milestone, a revision (its id or first four or more characters)
+  or a run.
+- The session's edits are in memory. Every action from `commit` down first saves them to
+  the project; the others leave the file as it is and return `"unsaved_edits": true`.
+- `switch`, `revert` and `apply_patch` give the session another model, so it is reopened
+  and its results are gone. They are refused while a simulation is running.
+- When another program saved the project after the session read it, saving is refused with
+  `STALE_OBJECT` rather than undoing that program's change.
+- A commit's author is the server's operating-system user, with the journal as its agent
+  session. The caller cannot set it.
+
+### Opening part of a model
+
+`open_model(path, mode="metadata")` skips output files and plugins, and `mode="period"` the
+2D mesh as well, for a quick look at a large `.inp`. Such a session answers questions;
+`run`, `set`, `edit`, `save`, `call` on the model, and `session` `reset` and `clone` are
+refused until the model is opened in full.
+
+### Changing flow units
+
+`edit(session_id, "change_units", type="CMS")` restates every value in the new units, so it
+is still the same model. `convert=false` keeps the numbers and only relabels them, for a
+model that was entered in the wrong units; it needs a model opened from an `.inp`.
+`dry_run=true` reports the counts and the items left for review without changing anything.
+
+### When part of a request is refused
+
+- `edit` `delete` deletes what it can. An object still in use is returned with `refused` and
+  its `users`, such as `{"kind": "node", "id": "ST1", "field": "storage_curve"}`.
+- `edit` `add` keeps the new object when one property is refused, and lists it in `errors`.
+- `set` reports each change on its own.
+
 ### A model's structure changes
 
 Adding, deleting or converting elements changes the engine's arrays. The next
@@ -96,8 +159,8 @@ folder and reopens it before initializing, so derived data is rebuilt.
 | `gym_describe(topic)` | Capabilities, observation features, reward terms, design factories, runtime actuators; `benchmark[:<id>]`. |
 | `gym_config(action, name, spec)` | `create`, `get`, `list`, `validate`, `delete` named environment specs. |
 | `gym_env(action, env_id, ...)` | `open`, `reset`, `step`, `close`, `list`, `run_episode`. |
-| `gym_job(action, job_id, ...)` | `start` (NSGA-II and other optimizers), `status`, `results`, `cancel`, `list`, `decode_policy`. |
-| `gym_score(action, ...)` | `pareto`, `score` (hypervolume, IGD, epsilon, R2, spread), `compare`, `apply_design`. |
+| `gym_job(action, job_id, ...)` | `start` (NSGA-II and other optimizers), `status`, `results`, `cancel`, `list`, `decode_policy`, `evaluate` (score one design now). |
+| `gym_score(action, ...)` | `pareto`, `score` (hypervolume, IGD, epsilon, R2, spread), `compare`, `apply_design`, `behavioural` (a calibration's accepted evaluations), `bands` (quantiles of their simulated series). |
 
 Environment specs can observe any numeric engine field through
 `observations.fields` (`{"link.stats.max_flow": ["C1"]}`) and actuate any
@@ -105,9 +168,9 @@ writable one through the `field_setpoint` runtime factory.
 
 ## Platform tools (`OPENSWMM_MCP_TOOLSETS=core,platform`)
 
-Eight tools: seven submit runs to [hydrocouple.platform](https://github.com/HydroCouple/hydrocouple.platform)
-and read their results, and `platform_finding` records and verifies an answer drawn from
-them. A platform run executes in the compute target's runner, not in the
+Seven tools submit runs to [hydrocouple.platform](https://github.com/HydroCouple/hydrocouple.platform)
+and read their results, `platform_study` optimizes there, and `platform_finding` records and
+verifies an answer drawn from them. A platform run executes in the compute target's runner, not in the
 server process; platform ids are never local session ids. The toolset needs the `platform`
 extra and three settings: `OPENSWMM_MCP_PLATFORM_URL`, `OPENSWMM_MCP_PLATFORM_TOKEN` and,
 optionally, `OPENSWMM_MCP_PLATFORM_PROJECT_ID`. The token is an agent session credential
@@ -123,6 +186,8 @@ sign-in token. The platform checks every submission against that session's budge
 | `platform_run(revision_id, target_id, workflow, parameters, idempotency_key)` | Submit a run. Returns `ACCEPTED`, or `PENDING_APPROVAL` when the request is outside the session's budget; a person approves it. |
 | `platform_job(action, job_id, project_id, state)` | `status` (state, progress, attempts, failure), `list`, or `cancel`. |
 | `platform_results(run_id, table)` | Provenance first, then continuity quality, the artifact list, and the run summary: its tables with row counts, or one table's columns (engine catalog path and unit) and rows. Only `summary.json` is fetched, and it is checked against its published sha256. Read-only. |
+| `platform_study(action, study_id, ...)` | An optimization over a registered revision: `estimate`, `create`, `submit` (candidates you propose), `optimize` (run an algorithm against it), `status`, `results`, `close`, `cancel`. Outside the session's budget a study waits for a person's approval. |
+| `platform_finding(statement, claims, ...)` | Record an answer and check every number it cites. |
 
 `platform_finding(statement, claims, question, assumptions)` records an answer and checks
 every number it cites. Each claim is `{"quoted", "unit", "run_id", "locator"}`: the number as
@@ -181,7 +246,7 @@ v1 registered 663 tools. Each maps to one of the tools above:
 | `twod_*`, `infil2d_*` | `get(kind="surface2d", ...)`, `call(target="surface2d" \| "surface2d.infiltration", ...)`, `report(name="2d")` |
 | `hotstart_*` | `save(format="hotstart")`, `session(action="clone")`, `call(target="hotstart", ...)` |
 | `analysis_*` | `report`, `timeseries`, `compare`, `export`; raw output via `call(target="output", ...)` |
-| `geopackage_*` | `save(format="gpkg")`, `call(target="geopackage", ...)`, `compare` with an observed CSV |
+| `geopackage_*` | `save(format="gpkg")`, `open_model` on the `.gpkg`, `scenario`, `call(target="geopackage", ...)`, `compare` with an observed CSV |
 | `spatial_*` | `inspect(target="spatial", ...)` |
 | `xsect_*` | `inspect(target="xsect", method=..., args={"shape": ..., "geom1": ..., "units": "US", ...})` |
 | `datetime_*` | `inspect(target="datetime", ...)` |
@@ -205,8 +270,9 @@ catalog and native modules refer to the same build.
   and `write_staged` require Python callables and are refused through `call`.
   Use `save` for normal serialization.
 - **Standalone targets need adapters.** The existing handlers cover `output`,
-  `hotstart`, `geopackage`, `xsect` and `builder`; adding an unrelated constructible
-  class to the catalog does not implement its MCP constructor automatically.
+  `surface_output`, `hotstart`, `geopackage`, `xsect`, `builder`, `trace` and
+  `heat_snapshot`. `split_frame` and `refinement_forest` live only in the Python process
+  that builds them and are refused. A test fails when the catalog gains another one.
 - **Lifecycle and configuration remain native contracts.** Author transport,
   groundwater and surface-quality tables before starting the simulation.
   Optional 2D services require a build and model that support them. A successful

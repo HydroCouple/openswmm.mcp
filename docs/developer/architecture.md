@@ -13,18 +13,24 @@ openswmm.engine (C API -> Cython bindings -> catalog.json)
         v
 openswmm_mcp.catalog      addressing, value coercion, JSON serialisation
         |
-        +-- tools/access.py    describe / find / get / set / call
+        +-- tools/access.py    describe / find / get / set / inspect / call
         +-- tools/model.py     open_model / run / session / save / edit
         +-- tools/results.py   timeseries / report / compare / export
+        +-- tools/scenario.py  scenario (through project.py, not the catalog)
         +-- tools/gym.py       gym_* (optional tool set)
+        +-- tools/platform.py, platform_study.py   platform_* (optional tool set)
+        +-- tools/ledger.py    tally / sources / locate (optional tool set)
         +-- tools/code.py      run_python (opt-in, stdio only)
+
+openswmm_mcp.journal      one line per tool call: effect, checksums, times
+openswmm_mcp.provenance   who a run or a commit is recorded for; local run manifests
 ```
 
 ## Composition
 
 `server.build_server(settings)` creates the FastMCP instance, registers the
-core tools, adds the gym tools when `OPENSWMM_MCP_TOOLSETS` includes `gym`,
-adds `run_python` when `OPENSWMM_MCP_ENABLE_PYTHON=true` on stdio, and mounts
+core tools, adds the gym, platform and ledger tools when
+`OPENSWMM_MCP_TOOLSETS` includes them, adds `run_python` when `OPENSWMM_MCP_ENABLE_PYTHON=true` on stdio, and mounts
 the resource, prompt and skill sub-servers (no namespaces, so names stay
 short). `server.mcp` is the instance built from the environment at import.
 
@@ -41,9 +47,19 @@ the call in a worker thread and translates engine exceptions into
 
 The session state is the engine's own `EngineState` (`OPENED`, `INITIALIZED`,
 `RUNNING`, `ENDED`, ...), read live rather than tracked separately.
-Structural edits (`edit` add/delete/convert, editor methods through `call`)
-set `structure_edited`; the next `run` from `OPENED` writes the model to
-`<name>_edited.inp` and reopens it so the engine rebuilds derived data.
+Structural edits (`edit`, but for its previews and dry runs, and methods the catalog
+gives the effect `structural`) set `structure_edited`; the next `run` from `OPENED`
+writes the model to `<name>_edited.inp` and reopens it so the engine rebuilds derived
+data.
+
+## Projects
+
+The engine's `History` is kept out of the catalog, so the `scenario` tool calls it
+directly. `project.py` is the only place that opens it, for one call at a time, so other
+programs can use the file in between. A session opened from a `.gpkg` keeps the path
+(`project`), whether it holds edits the file does not (`unsaved`) and the hash of the
+saved model as it last read or wrote it (`project_hash`). `save_edits` compares that hash
+before writing, so a change another program saved is never undone.
 
 ## Catalog dispatch
 

@@ -19,6 +19,11 @@ tests/
     test_catalog_contract.py    # every catalogued field readable via get; writable scalars round-trip
     test_method_contract.py     # every catalogued method callable with the catalog's signature
     test_skill_walkthroughs.py  # each bundled skill's tool sequence, end to end
+    test_dispatch_contract.py   # hand-kept lists (standalone targets, refused solver members) match
+                                #   the catalog; renamed paths still resolve
+    test_docs_inventory.py      # tool, action, prompt, skill and setting lists in the docs match the code
+    test_open_modes.py          # .gpkg projects and partial opens
+    test_scenario.py            # scenarios, revisions and patches of a project
     test_workflows.py           # open/run/report/timeseries/compare/export/save/session/edit/call
     test_code_and_resources.py  # run_python, resources, prompts, skills name only real tools/fields
     test_gym_*.py               # gym config/registry/store/envs/jobs/runs/scoring

@@ -1,6 +1,6 @@
 # Prompts
 
-The OpenSWMM MCP Server includes seven guided-workflow prompts. Prompts
+The OpenSWMM MCP Server includes 10 guided-workflow prompts. Prompts
 are pre-written instruction templates that tell the LLM how to combine tools
 and resources to accomplish common stormwater modeling tasks. They are
 invoked through the MCP `get_prompt` method.
@@ -15,7 +15,7 @@ Perform a comprehensive review of a SWMM model.
 |---|---|---|
 | `inp_path` | `str` | Path to the `.inp` file to analyze. |
 
-**Workflow:** Opens the model, reads summary/options/elements resources, and
+**Workflow:** Opens the model, reads the element kinds and key fields, and
 produces a structured report covering model overview, network topology,
 hydrology settings, hydraulic parameters, potential issues, and
 recommendations.
@@ -31,10 +31,9 @@ Investigate flooding in a simulation session.
 | `session_id` | `str` | `"default"` | Session to investigate. |
 | `node_ids` | `str` | `None` | Comma-separated node IDs to focus on. |
 
-**Workflow:** Uses `get_flooding_summary` to identify flooded nodes, inspects
-node and link details through resources, checks time series for flooding
-duration, reviews subcatchment runoff and mass balance, then produces a
-diagnosis with root cause analysis and mitigation options.
+**Workflow:** Uses `report` (`flooding`, `capacity`, `mass_balance`) to find flooded
+nodes and surcharged links, `timeseries` for how long they flood and `get` for the
+pipes around them, then produces a diagnosis with root causes and mitigation options.
 
 ---
 
@@ -84,6 +83,21 @@ modified scenario, and compares results against the baseline.
 
 ---
 
+### `manage_scenarios`
+
+Record a change to a `.gpkg` project as a scenario.
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `project_path` | `str` | | Path to the GeoPackage project. |
+| `description` | `str` | `""` | Plain-language description of the change. |
+
+**Workflow:** Opens the project, commits its starting point, creates a scenario,
+makes and commits the change, checks the differences, runs the model and writes a
+patch when someone else is to apply it.
+
+---
+
 ### `build_simple_model`
 
 Build a SWMM model from scratch based on a description.
@@ -111,3 +125,27 @@ Explain simulation results in plain, non-technical language.
 capacity summaries, reviews water-quality results if applicable, and
 presents the explanation in stakeholder-friendly terms covering system
 performance, flooding locations, pipe capacity, and a bottom-line summary.
+
+---
+
+### `verified_narrative`
+
+Write a results narrative whose every number is checked. Needs the ledger toolset.
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `session_id` | `str` | `"default"` | Session whose results to write about. |
+
+**Workflow:** Commits the run's facts with `tally`, writes the narrative with a
+citation after every number, and verifies it until every claim matches. See
+[the ledger guide](ledger.md).
+
+---
+
+### `use_skill`
+
+Load a bundled skill's instructions.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `skill_name` | `str` | Name of the skill, as `swmm://skills` lists it. |
