@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 A clean break from the v1 tool surface. v1 registered 663 tools (about 143k
 tokens of definitions), more than MCP clients such as Claude Desktop load.
-v2 registers 14 core tools (about 12k characters) that reach every property
+v2 registers 16 core tools (about 16k characters) that reach every property
 and method of the engine's Python API through the engine catalog.
 `docs/user-guide/tools.md` maps every v1 namespace to its v2 tool. The package
 version is now `0.2.0.dev0`.
@@ -22,7 +22,7 @@ version is now `0.2.0.dev0`.
 - **The SWMM 5 (legacy) backend.** Every session runs the handle-based
   OpenSWMM 6 engine. `save(profile="SWMM5")` still writes a SWMM 5 compatible
   `.inp`.
-- The `engine` optional extra: `openswmm>=6.0.0a4.dev2` is now a required
+- The `engine` optional extra: `openswmm>=6.0.0a4` is now a required
   dependency, and the server needs an engine catalog of revision 2 or later
   (`openswmm.engine.catalog`).
 - `openswmm_mcp.gym_support.config`, `.registry` and `.envs`: the environment
@@ -31,6 +31,22 @@ version is now `0.2.0.dev0`.
 
 ### Added
 
+- **Scenarios, revisions and patches** (16 core tools). `open_model` opens a `.gpkg` project,
+  and the new `scenario` tool keeps its history: commit, create, switch, compare, revert and
+  tag, and write, check and apply `.swmmpatch` files. Commits and runs record the server's
+  user, the journal and this client, never a name the caller gives. An edit another program
+  saved to the project is not overwritten. `save(format="swmmpatch")` writes the uncommitted
+  changes; `export(format="inp_revision")` writes any revision as `.inp` and
+  `export(format="prov")` the history as PROV-JSON. A `manage_scenarios` prompt and a
+  `scenario-management` skill walk through it.
+- **`edit(action="change_units")`** restates a model in other flow units, or keeps its numbers
+  (`convert=false`); `dry_run=true` only reports.
+- **Input errors with their section and line**, in `open_model` and, page by page, in
+  `session(action="state")`.
+- **`open_model(mode="metadata" | "period")`** reads only part of a large `.inp`. Such a
+  session answers questions and refuses to be run, changed or written.
+- **Long results in pages**: `inspect`, `call` and a service read with `get` take `offset` and
+  `limit` and return `next_offset`, so nothing past 2,000 entries is out of reach.
 - **Calibration with uncertainty, and searches over storms.** `gym_score(action="behavioural")`
   keeps a finished calibration's accepted evaluations by the study's acceptance rule (or a
   given `rule`) and writes `behavioural-set.json`; `gym_score(action="bands")` runs them and
@@ -76,7 +92,7 @@ version is now `0.2.0.dev0`.
 - **Tool annotations**: `describe`, `find`, `get`, `inspect`, `timeseries`, `report` and
   `compare` carry the MCP read-only hint; `set`, `call` and `edit` the destructive hint, so a
   client can approve reads without approving changes.
-- `inspect` and `call` add `"truncated": true` when an array was cut at 2,000 entries.
+- `inspect` and `call` add `"truncated": true` when an array was cut.
 - The server requires engine catalog schema 2 (every method carries an effect).
 - **Optional ledger toolset** (`OPENSWMM_MCP_TOOLSETS=core,ledger`): one `tally`
   tool commits a finished run's facts to a salted hash tree, lists them for
@@ -149,6 +165,19 @@ version is now `0.2.0.dev0`.
 
 ### Fixed
 
+- **Deleting a curve, series or pattern still in use** names the objects that use it and goes
+  on with the other ids, instead of failing the whole call with "Unknown error". A property
+  refused while adding an object no longer hides the ones that were set.
+- **What rebuilds the model before a run** comes from the engine catalog's effect rather than
+  from the method's name: a `dry_run` or a new plugin search path no longer does, and a rename
+  does, through `call` and `edit` alike.
+- A GeoPackage results file records who started the run.
+- `call` refuses `solver.advance_to`, `open_metadata`, `open_simulation_period` and
+  `open_results`, which left the session out of step with its solver.
+- Catalog paths the engine renamed, and views shared by two paths, work in every tool and not
+  only in `describe`. A plugin can be named by its id where a file is also accepted.
+- The model builder survives a session reset.
+- The README and examples set a conduit's size through `xsect`; `xsect.g1` is read-only.
 - `report(name="groundwater")` raised `KeyError` on every meshed model: the
   catalog target is now `groundwater2d`.
 - `set` on a cross-section changed nothing: its geometry fields are read-only.

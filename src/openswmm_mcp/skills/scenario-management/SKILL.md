@@ -1,0 +1,79 @@
+---
+name: scenario-management
+description: "Use this skill to keep several versions of one SWMM model and the reasons for them: design alternatives, a record of what changed, undoing a change, or handing a change to someone as a patch. Triggers include 'save this as an alternative', 'commit this change', 'what changed since', 'go back to the version before', 'make a patch', 'apply this .swmmpatch', 'which version produced this run'. Needs a GeoPackage project (.gpkg); step 1 makes one from an .inp. Do NOT use to compare simulation results only (use compare on two sessions), or for a one-off trial that nobody needs to keep (use session clone)."
+---
+
+# Keep scenarios, revisions and patches of a model
+
+## Overview
+
+A model saved as a `.gpkg` project keeps its own history. A *revision* is a
+committed model with a message and an author. A *scenario* is a named line of
+revisions, such as a design alternative. A *milestone* is a name for one
+revision that does not move. A *patch* (`.swmmpatch`) is a readable file of the
+differences between two models that can be applied to another copy.
+
+The project also holds one *working copy*: the model as last saved. A session
+edits its own model in memory. Every `scenario` action that changes something
+first saves the session's edits to the working copy.
+
+## Workflow
+
+1. **Open the project.** `open_model(path='model.gpkg', session_id='p')`. For an
+   `.inp`, open it, then `save(session_id='default', path='model.gpkg')` and
+   open the project in a new session. → verify: `files.project` names the file.
+
+2. **Read where you are.** `scenario(session_id='p', action='status')` gives the
+   current scenario, its base revision and how many objects differ from it.
+   `unsaved_edits` means the session holds edits the project does not.
+   → verify: if `dirty` is true and you did not make those edits, ask before
+   going on: someone else may be working in this file.
+
+3. **Commit the starting point** if `base_revision_id` is empty:
+   `scenario(action='commit', message='Existing system')`. → verify: `changed`
+   is true and `status.dirty` is false.
+
+4. **Start the alternative.** `scenario(action='create', name='upsized-trunk')`,
+   then `scenario(action='switch', ref='upsized-trunk')`. → verify:
+   `status.scenario` is the new name.
+
+5. **Edit and commit.** Use `set` and `edit` (check that each change is `ok`), then
+   `scenario(action='commit', message='Deepen C10 to 4 ft')`. One reason per
+   commit, and say why in the message. → verify: `changed` is true, and
+   `scenario(action='compare', ref='Baseline', to_ref='upsized-trunk')` lists
+   only the fields you meant to change.
+
+6. **Compare results.** Open each version in its own session and run it.
+   `export(session_id='p', path='base.inp', format='inp_revision', ref='Baseline')`
+   writes any revision as an `.inp` to open beside the project session. Then
+   `compare(a='base', b='p', kind='node', variable='depth')`.
+
+7. **Hand it over.** `scenario(action='patch_create', path='upsize.swmmpatch',
+   ref='Baseline', to_ref='upsized-trunk')` writes the change as a patch;
+   `export(path='history.json', format='prov')` writes the history as PROV-JSON.
+
+## Applying a patch
+
+1. `scenario(action='check_patch', path=...)` reports every change as clean,
+   already there or in conflict, and applies nothing.
+2. With no conflicts, `scenario(action='apply_patch', path=..., message=...)`
+   applies and commits it. Without `message` it is applied but not committed.
+3. With conflicts, show the user each one (`expected`, `target` and `patch` are
+   the patch's old value, the model's value and the patch's new value) and ask.
+   Pass the answers as `resolutions={'<change number>': 'keep' or 'take'}` with
+   `mode='interactive'`. → verify: `applied` is true and `refused` is null.
+
+## Rules
+
+- Never use `mode='force'` or `on_dirty='discard'` unless the user asked for it in
+  those terms: both throw away values that exist nowhere else.
+- To keep uncommitted edits without committing them where you are, create a
+  scenario, switch to it (the edits come along) and commit there.
+- `revert` adds a revision that takes another one's changes back out. It does not
+  delete history; nothing here does.
+- A `STALE_OBJECT` refusal means another program saved the project after this
+  session read it. Keep the session's edits with `save(path='other.gpkg')`, then
+  close and reopen the project. Do not work around it.
+- Switching, reverting and applying a patch replace the session's model and its
+  results. Run it again before reporting numbers.
+- Commits name the server's user, not you. Do not put another name in a message.

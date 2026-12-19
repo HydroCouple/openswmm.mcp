@@ -82,6 +82,25 @@ def what_if(session_id: str, description: str) -> str:
 
 
 @prompts_mcp.prompt()
+def manage_scenarios(project_path: str, description: str = "") -> str:
+    """Record a change to a .gpkg project as a scenario, with its differences and a patch."""
+    change = f": {description}" if description else ""
+    return (
+        f"Record this change to the project '{project_path}' as a scenario{change}\n"
+        "1. open_model(path, session_id='p'), then scenario('p', 'status'). If it has "
+        "uncommitted changes you did not make, ask before going on.\n"
+        "2. scenario('p', 'commit', message=...) if there is no base revision yet; "
+        "scenario('p', 'create', name=...) and scenario('p', 'switch', ref=...).\n"
+        "3. Make the change with set and edit, then scenario('p', 'commit', message=why).\n"
+        "4. scenario('p', 'compare', ref=<the old scenario>, to_ref=<the new one>) and check "
+        "that only the intended fields changed.\n"
+        "5. run('p') and report the effect; scenario('p', 'patch_create', path=...) if someone "
+        "else is to apply it.\n"
+        "The scenario-management skill (use_skill) has the rules for patches and conflicts."
+    )
+
+
+@prompts_mcp.prompt()
 def build_simple_model(description: str) -> str:
     """Guided construction of a model from a text description."""
     return (

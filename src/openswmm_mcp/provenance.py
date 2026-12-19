@@ -42,6 +42,13 @@ def local_identity() -> str:
     return getpass.getuser()
 
 
+def run_actor(journal: Any) -> tuple[str, str | None, str]:
+    """Who a local run or revision is recorded for: the person, the agent session acting for
+    them (the journal) and the client, as ``Solver.set_run_actor`` and ``History`` take them."""
+    session_id = journal.journal_id if journal is not None else None
+    return local_identity(), session_id, f"openswmm.mcp {__version__}"
+
+
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as fh:

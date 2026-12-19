@@ -89,7 +89,7 @@ async def test_flow_trace_over_the_session_network(tools, inp_path, output_dir):
     out = str(output_dir / "t" / "site_drainage_model.out")
     await tools("call", session_id="t", target="trace", method="prepare", args={"output_path": out})
     result = await tools(
-        "call", session_id="t", target="trace", method="estimate", args={"seed": "J1"}
+        "inspect", session_id="t", target="trace", method="estimate", args={"seed": "J1"}
     )
     assert result["result"]["summary"]["reached_nodes"] > 1
     await tools("call", session_id="t", target="trace", method="close")

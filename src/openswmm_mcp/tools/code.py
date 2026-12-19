@@ -35,7 +35,7 @@ async def run_python(ctx: Context, session_id: str, code: str) -> dict:
             "result": None,
         }
         stdout = io.StringIO()
-        session.structure_edited = True  # the code may change anything, even if it then fails
+        session.edited()  # the code may change anything, even if it then fails
         with contextlib.redirect_stdout(stdout):
             exec(compile(code, "<run_python>", "exec"), scope)  # noqa: S102 - opt-in by design
         return {"result": cat.to_json(scope.get("result")), "stdout": stdout.getvalue()[-20000:]}

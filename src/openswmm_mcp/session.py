@@ -34,9 +34,19 @@ class SimSession:
     inp_path: str = ""
     rpt_path: str = ""
     out_path: str = ""
+    # The GeoPackage project the model was opened from, which holds its history.
+    project: str = ""
+    # The hash of the project's working copy when this session last read or wrote it.
+    project_hash: str = ""
+    # "metadata" or "period" when open_model read only part of the model.
+    partial: str = ""
     # Set by structural edits (add/delete/convert); ``run`` then writes and reopens
     # the model so the engine rebuilds its derived data before initializing.
     structure_edited: bool = False
+    # Set by any change to the model that its project does not hold yet.
+    unsaved: bool = False
+    # A model being authored (openswmm.engine.ModelBuilder); reopening the model keeps it.
+    builder: Any = field(default=None, repr=False)
     # The local run being recorded (openswmm_mcp.provenance), from start to end.
     local_run: dict[str, Any] | None = None
     lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
@@ -58,6 +68,23 @@ class SimSession:
                 "open model; use session(action='reset') or open_model."
             )
         return self.solver
+
+    def require_full(self, what: str) -> Solver:
+        """The solver, unless the session holds only part of its model."""
+        if self.partial:
+            raise ToolError(
+                f"[{ErrorCode.INVALID_STATE}] Session '{self.session_id}' was opened with "
+                f"mode='{self.partial}', which reads only part of the model, so it cannot "
+                f"{what}. Close it and open the model in full."
+            )
+        return self.require_solver()
+
+    def edited(self, structure: bool = True) -> None:
+        """Note a change to the model, before it is made: a failure part way still counts."""
+        self.unsaved = True
+        if structure:
+            self.structure_edited = True
+            self.drop_readers("trace", "heat_snapshot")  # they hold the network as it was
 
     async def call(self, fn: Callable[..., T], *args: Any, context: str = "", **kw: Any) -> T:
         """Run *fn* in a worker thread under the session lock, translating engine errors.
@@ -85,13 +112,17 @@ class SimSession:
             reader = self.readers[key] = OutputReader(key)
         return reader
 
-    def close_readers(self) -> None:
-        for reader in self.readers.values():
+    def drop_readers(self, *keys: str) -> None:
+        for key in keys:
+            reader = self.readers.pop(key, None)
             try:
-                reader.close()
+                if reader is not None:
+                    reader.close()
             except Exception:
                 logger.debug("reader close failed", exc_info=True)
-        self.readers.clear()
+
+    def close_readers(self) -> None:
+        self.drop_readers(*self.readers)
 
     def cleanup(self) -> None:
         """Tear the solver down from whatever state it is in."""

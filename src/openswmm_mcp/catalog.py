@@ -65,8 +65,13 @@ SOLVER_DENY = frozenset(
         "run",
         "steps",
         "until",
+        "advance_to",
         "set_lenient_open",
         "write_staged",
+        # A second open under the session, and readers nobody would close.
+        "open_metadata",
+        "open_simulation_period",
+        "open_results",
         # Python callables cannot cross MCP.
         "set_progress_callback",
         "set_step_begin_callback",
@@ -105,6 +110,15 @@ def canonical(path: str) -> str:
 
 def members(target: str) -> dict[str, dict[str, Any]]:
     return _members_by_target().get(canonical(target), {})
+
+
+def member(target: str, name: str) -> dict[str, Any] | None:
+    """The entry of *name* on *target*; a renamed path gives the entry it is now."""
+    entry = members(target).get(name)
+    if entry is None:
+        owner, _, attr = canonical(f"{canonical(target)}.{name}").rpartition(".")
+        entry = members(owner).get(attr)
+    return entry
 
 
 def element_kinds() -> dict[str, dict[str, Any]]:
@@ -151,7 +165,7 @@ def element_of(target: str) -> str | None:
 def field(kind: str, name: str) -> dict[str, Any]:
     """Resolve ``stats.max_depth`` on kind ``node`` to its property entry."""
     target, _, attr = f"{kind}.{name}".rpartition(".")
-    entry = members(target).get(attr) if target in targets() else None
+    entry = member(target, attr)
     if entry is None or entry["form"] != "property":
         fields = [f for f in field_names(kind)]
         raise ToolError(
@@ -164,6 +178,7 @@ def field(kind: str, name: str) -> dict[str, Any]:
 def field_names(kind: str) -> list[str]:
     """All readable fields of a kind, including those on its sub-views."""
     names = []
+    kind = canonical(kind)
     for target in targets():
         if target == kind or target.startswith(kind + "."):
             prefix = target[len(kind) + 1 :]
@@ -183,6 +198,7 @@ def parse_target(text: str) -> tuple[str, str | None]:
         return text, None
     kind, _, rest = text.partition(":")
     require_kind(kind)
+    kind = canonical(kind)
     subs = [t[len(kind) + 1 :] for t in targets() if t.startswith(kind + ".")]
     for sub in sorted(subs, key=len, reverse=True):
         if rest.endswith("." + sub) and len(rest) > len(sub) + 1:
@@ -268,13 +284,13 @@ def coerce(value: Any, type_str: str, name: str = "", working_dir: Path | None =
                     ) from None
         elif isinstance(value, (int, float)) and "Union" not in t and "|" not in t:
             return getattr(_enums, enum_name)(int(value))
-    if (
-        working_dir is not None
-        and isinstance(value, str)
-        and ("PathLike" in t or _PATH_PARAMS.search(name))
-    ):
+    if working_dir is not None and isinstance(value, str):
         path = Path(value).expanduser()
-        return str(path if path.is_absolute() else (working_dir / path).resolve())
+        resolved = path if path.is_absolute() else (working_dir / path).resolve()
+        if "PathLike" in t or _PATH_PARAMS.search(name):
+            return str(resolved)
+        if name == "path_or_id":  # a plugin's library file, or its component id
+            return str(resolved) if "/" in value or "\\" in value or resolved.exists() else value
     if isinstance(value, str) and re.search(r"\bdatetime\b", t):
         try:
             return datetime.fromisoformat(value)
@@ -288,6 +304,36 @@ def coerce(value: Any, type_str: str, name: str = "", working_dir: Path | None =
         if re.match(r"(?i)tuple", t):
             return tuple(value)
     return value
+
+
+def _is_array(value: Any) -> bool:
+    return isinstance(value, list) or (isinstance(value, np.ndarray) and value.ndim > 0)
+
+
+def page(value: Any, offset: int, limit: int) -> tuple[Any, int | None]:
+    """Entries *offset* to *offset + limit* of *value*, and the next offset when more follow.
+
+    A list, array, tuple or plain mapping is paged itself; a tuple, record or mapping that
+    holds arrays has each of them paged.
+    """
+    if offset < 0 or limit < 1:
+        raise ToolError(f"[{ErrorCode.VALIDATION_ERROR}] offset must be >= 0 and limit >= 1.")
+    end = offset + limit
+    if hasattr(value, "_asdict"):
+        fields = value._asdict()
+    else:
+        fields = dict(enumerate(value)) if isinstance(value, tuple) else value
+    size = 0
+    if isinstance(fields, dict):
+        size = max((len(v) for v in fields.values() if _is_array(v)), default=0)
+    if size:
+        fields = {k: v[offset:end] if _is_array(v) else v for k, v in fields.items()}
+        value = list(fields.values()) if type(value) is tuple else fields
+    elif type(value) is tuple or _is_array(value):
+        size, value = len(value), value[offset:end]
+    elif isinstance(value, dict):
+        size, value = len(value), dict(list(value.items())[offset:end])
+    return value, end if end < size else None
 
 
 def to_json(

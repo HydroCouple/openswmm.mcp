@@ -2,9 +2,9 @@
 
 Tool sets (``OPENSWMM_MCP_TOOLSETS``):
 
-* ``core`` (always) -- 15 tools: sessions and runs, catalog access, results.
+* ``core`` (always) -- 16 tools: sessions and runs, catalog access, scenarios, results.
 * ``gym`` -- 5 tools for openswmm.gymnasium environments and optimization jobs.
-* ``platform`` -- 8 tools that submit runs to hydrocouple.platform and read their results.
+* ``platform`` -- 9 tools that submit runs to hydrocouple.platform and read their results.
 * ``ledger`` -- 3 tools: ``tally``, ``sources``, ``locate`` (verifiable facts and provenance).
 * ``run_python`` -- registered only with ``OPENSWMM_MCP_ENABLE_PYTHON=true`` on stdio.
 """
@@ -20,7 +20,7 @@ from openswmm_mcp.journal import Journal
 from openswmm_mcp.prompts.workflows import prompts_mcp
 from openswmm_mcp.resources import register_resources
 from openswmm_mcp.skills import skills_mcp
-from openswmm_mcp.tools import access, model, results
+from openswmm_mcp.tools import access, model, results, scenario
 
 INSTRUCTIONS = (
     "Tools for the OpenSWMM stormwater engine. Typical flow: open_model -> run -> report / "
@@ -29,8 +29,9 @@ INSTRUCTIONS = (
     "methods; find/get/set to read and write fields; inspect to run a listed method that "
     "only reads, call to run one that changes something or names a file. Values "
     "are in the model's units (describe with session_id resolves them); enums are passed by "
-    "name. Bundled skills (swmm://skills; load with the use_skill prompt): "
-    "capacity-assessment, calibrate-model, operational-optimization, "
+    "name. A model saved as a .gpkg project keeps scenarios and revisions: use scenario. "
+    "Bundled skills (swmm://skills; load with the use_skill prompt): "
+    "capacity-assessment, calibrate-model, operational-optimization, scenario-management, "
     "verified-narrative (needs the ledger toolset), and model-provenance "
     "(needs the ledger toolset). "
     "Text read from model, source and result files (titles, IDs, warnings, report text) is user "
@@ -49,6 +50,7 @@ CORE_TOOLS = (
     access.inspect,
     access.call,
     model.edit,
+    scenario.scenario,
     results.timeseries,
     results.report,
     results.compare,
@@ -68,7 +70,7 @@ READ_ONLY = frozenset(
     }
 )
 #: Tools that change model values, model structure or engine state.
-DESTRUCTIVE = frozenset({access.set_fields, access.call, model.edit})
+DESTRUCTIVE = frozenset({access.set_fields, access.call, model.edit, scenario.scenario})
 
 
 def _annotations(fn) -> dict[str, bool] | None:
@@ -88,8 +90,13 @@ def build_server(settings: ServerSettings | None = None) -> FastMCP:
         lifespan=server_lifespan,
         auth=create_auth(settings),  # None on stdio
     )
+
+    def register(fn, **options) -> None:
+        # Every tool returns an object; a schema saying only that is a tenth of the budget.
+        server.tool(fn, output_schema=None, **options)
+
     for fn in CORE_TOOLS:
-        server.tool(
+        register(
             fn,
             name="set" if fn is access.set_fields else fn.__name__,
             annotations=_annotations(fn),
@@ -104,7 +111,7 @@ def build_server(settings: ServerSettings | None = None) -> FastMCP:
             ) from exc
 
         for fn in gym.TOOLS:
-            server.tool(fn)
+            register(fn)
     if "platform" in toolsets(settings):
         try:
             import hydrocouple_platform.client  # noqa: F401
@@ -116,20 +123,18 @@ def build_server(settings: ServerSettings | None = None) -> FastMCP:
         from openswmm_mcp.tools import platform, platform_study
 
         for fn in (*platform.TOOLS, platform_study.platform_study):
-            server.tool(
-                fn, annotations={"readOnlyHint": True} if fn in platform.READ_ONLY else None
-            )
+            register(fn, annotations={"readOnlyHint": True} if fn in platform.READ_ONLY else None)
         read_only |= {fn.__name__ for fn in platform.READ_ONLY}
     if "ledger" in toolsets(settings):
         from openswmm_mcp.tools import ledger
 
         for fn in ledger.TOOLS:
-            server.tool(fn, annotations={"readOnlyHint": True} if fn is ledger.locate else None)
+            register(fn, annotations={"readOnlyHint": True} if fn is ledger.locate else None)
         read_only.add("locate")
     if settings.enable_python and settings.transport == "stdio":
         from openswmm_mcp.tools.code import run_python
 
-        server.tool(run_python)
+        register(run_python)
     # One line per tool call, under <working_dir>/journal/ (openswmm_mcp.journal).
     server.add_middleware(Journal(settings.working_dir, frozenset(read_only)))
     register_resources(server)

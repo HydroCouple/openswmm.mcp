@@ -219,3 +219,240 @@ async def test_an_array_past_the_limit_is_reported_as_truncated(tools, inp_path)
     assert len(whole["result"]) == cat.MAX_ARRAY and "truncated" not in whole
     cut = await areas(cat.MAX_ARRAY + 1)
     assert len(cut["result"]) == cat.MAX_ARRAY and cut["truncated"] is True
+
+
+async def test_long_results_are_read_page_by_page(tools, inp_path):
+    await tools("open_model", path=inp_path)
+    depths = [0.5 * i / 2500 for i in range(2500)]
+    args = {"shape": "CIRCULAR", "geom1": 1.0, "units": "US", "depth": depths}
+
+    async def areas(**page) -> dict:
+        return await tools(
+            "inspect", session_id="default", target="xsect", method="area", args=args, **page
+        )
+
+    first = await areas()
+    assert (len(first["result"]), first["next_offset"]) == (cat.MAX_ARRAY, cat.MAX_ARRAY)
+    rest = await areas(offset=first["next_offset"])
+    assert len(rest["result"]) == 500 and "next_offset" not in rest and "truncated" not in rest
+    whole = await areas(limit=2500)
+    assert whole["result"] == first["result"] + rest["result"] and "truncated" not in whole
+    with pytest.raises(ToolError, match="offset must be"):
+        await areas(offset=-1)
+
+
+def test_page_reads_tuples_records_and_mappings():
+    times, values = np.arange(5), np.arange(5) * 2.0
+    (some, others), after = cat.page((times, values), 2, 2)
+    assert (list(some), list(others), after) == ([2, 3], [4.0, 6.0], 4)
+    record, after = cat.page({"unit": "ft", "x": [1, 2, 3], "y": [[1], [2, 3]]}, 1, 2)
+    assert record == {"unit": "ft", "x": [2, 3], "y": [[2, 3]]} and after is None
+    assert cat.page({"a": 1, "b": 2, "c": 3}, 0, 2) == ({"a": 1, "b": 2}, 2)
+    assert cat.page("text", 0, 1) == ("text", None)
+    assert cat.page(("a", "b", "c"), 1, 1) == (("b",), 2)
+
+
+async def test_get_pages_the_arrays_of_a_service(tools, inp_path):
+    await tools("open_model", path=inp_path)
+    whole = await tools("get", session_id="default", kind="nodes", fields=["ids"])
+    assert len(whole["values"]["ids"]) == 12 and "next_offset" not in whole
+    page = await tools("get", session_id="default", kind="nodes", fields=["ids"], limit=3, offset=1)
+    assert page["values"]["ids"] == whole["values"]["ids"][1:4] and page["next_offset"] == 4
+    rows = await tools("get", session_id="default", kind="node", fields=["invert_elev"], limit=5)
+    assert (len(rows["ids"]), rows["next_offset"], rows["total"]) == (5, 5, 12)
+
+
+async def _flagged(session_manager, session_id="m") -> bool:
+    return (await session_manager.get(session_id)).structure_edited
+
+
+async def test_only_structural_methods_rebuild_the_model(session_manager, inp_path):
+    """The catalog's effect decides, not the method's name, and a dry run changes nothing."""
+    from openswmm_mcp.tools import access, model
+    from tests.unit._base import MockContext
+
+    ctx = MockContext(session_manager)
+    await model.open_model(ctx, inp_path, "m")
+    units = {"new_units": 3, "convert": True}
+    await access.call(ctx, "m", "editor", "change_flow_units", units | {"dry_run": True})
+    await access.call(ctx, "m", "builder", "add_node", {"node_id": "B1", "node_type": 0})
+    await access.call(ctx, "m", "options", "set_item", {"key": "ALLOW_PONDING", "value": "YES"})
+    assert not await _flagged(session_manager)
+    with pytest.raises(ToolError, match="Missing argument 'key'"):
+        await access.call(ctx, "m", "options", "delete_item", {})
+    assert not await _flagged(session_manager)
+    await access.call(ctx, "m", "userflags", "set_item", {"key": "F", "value": 1.0})
+    await access.call(ctx, "m", "userflags", "delete_item", {"key": "F"})
+    assert await _flagged(session_manager)
+
+
+async def test_a_rename_rebuilds_the_model_through_either_tool(tools, session_manager, inp_path):
+    from openswmm_mcp.tools import access, model
+    from tests.unit._base import MockContext
+
+    ctx = MockContext(session_manager)
+    await model.open_model(ctx, inp_path, "edit")
+    await model.edit(ctx, "edit", "rename", "node", ["J1"], new_id="JX")
+    await model.open_model(ctx, inp_path, "call")
+    await access.call(ctx, "call", "nodes", "rename", {"key": "J1", "new_id": "JX"})
+    for session_id in ("edit", "call"):
+        assert await _flagged(session_manager, session_id), session_id
+
+    await tools("open_model", path=inp_path)
+    await tools("edit", session_id="default", action="rename", kind="node", ids=["J1"], new_id="JX")
+    assert (await tools("run", session_id="default"))["finished"]
+    assert "JX" in (await tools("find", session_id="default", kind="node"))["ids"]
+
+
+async def test_the_builder_survives_a_reset(tools, inp_path):
+    await tools("open_model", path=inp_path)
+    node = {"node_id": "B1", "node_type": 0}
+    await tools("call", session_id="default", target="builder", method="add_node", args=node)
+    await tools("session", action="reset", session_id="default")
+    again = await tools(
+        "call",
+        session_id="default",
+        target="builder",
+        method="pop_last_node",
+        args={"node_id": "B1"},
+    )
+    assert again["result"] in (None, 0)
+
+
+async def test_deleting_tables_reports_the_ones_in_use(tools, inp_path):
+    await tools("open_model", path=inp_path)
+    for curve in ("USED", "FREE"):
+        await tools(
+            "call",
+            session_id="default",
+            target="tables",
+            method="add_curve",
+            args={"curve_id": curve, "curve_type": 1},
+        )
+    index = await tools("find", session_id="default", kind="table")
+    await tools(
+        "edit",
+        session_id="default",
+        action="add",
+        kind="node",
+        ids=["ST"],
+        type="STORAGE",
+        properties={"storage.curve": index["ids"].index("USED")},
+    )
+    gone = await tools(
+        "edit", session_id="default", action="delete", kind="table", ids=["USED", "FREE"]
+    )
+    used, free = gone["results"]
+    assert "in use" in used["refused"]
+    assert used["users"] == [{"kind": "node", "id": "ST", "field": "storage_curve"}]
+    assert free == {"id": "FREE", "impact": []}
+    left = await tools("find", session_id="default", kind="table")
+    assert "USED" in left["ids"] and "FREE" not in left["ids"]
+
+
+async def test_a_refused_property_does_not_hide_the_others(tools, inp_path):
+    """A weir has no roughness: the setter refuses it, and ``set`` reports the same."""
+    await tools("open_model", path=inp_path)
+    added = await tools(
+        "edit",
+        session_id="default",
+        action="add",
+        kind="link",
+        ids=["W1"],
+        type="WEIR",
+        properties={"from_node": "J1", "to_node": "J2", "roughness": 0.01, "offset_up": 1.5},
+    )
+    (weir,) = added["results"]
+    assert weir["set"] == {"offset_up": 1.5}
+    assert "BadParamError" in weir["errors"]["roughness"]
+    ends = await tools(
+        "get", session_id="default", kind="link", fields=["from_node", "to_node"], ids=["W1"]
+    )
+    assert [c[0] for c in ends["columns"].values()] == ["J1", "J2"]
+    change = {"id": "W1", "field": "roughness", "value": 0.01}
+    refused = await tools("set", session_id="default", kind="link", changes=[change])
+    assert not refused["results"][0]["ok"]
+    assert "BadParamError" in refused["results"][0]["error"]
+
+
+def test_a_plugin_is_named_by_its_file_or_its_id(tmp_path):
+    def plugin(value: str) -> str:
+        return cat.coerce(value, "str", "path_or_id", tmp_path)
+
+    assert plugin("org.hydrocouple.openswmm.plugins.hdf5") == (
+        "org.hydrocouple.openswmm.plugins.hdf5"
+    )
+    assert plugin("lib/mine.dylib") == str((tmp_path / "lib/mine.dylib").resolve())
+
+
+async def test_flow_units_change_in_place(tools, inp_path):
+    """Restated, the model is the same model; kept, the same numbers in other units."""
+    await tools("open_model", path=inp_path)
+
+    async def units(type_=None, **options) -> dict:
+        return await tools(
+            "edit", session_id="default", action="change_units", type=type_, **options
+        )
+
+    async def node() -> tuple[float, str]:
+        table = await tools(
+            "get", session_id="default", kind="node", fields=["max_depth"], ids=["J1"]
+        )
+        option = await tools(
+            "inspect",
+            session_id="default",
+            target="options",
+            method="get_item",
+            args={"key": "FLOW_UNITS"},
+        )
+        return table["columns"]["max_depth"][0], option["result"]
+
+    depth, before = await node()
+    assert before == "CFS"
+    tried = await units("CMS", dry_run=True)
+    assert tried["values_changed"] > 0 and await node() == (depth, "CFS")
+    done = await units("CMS")
+    assert done["values_changed"] == tried["values_changed"] and "refused" not in done
+    metric, option = await node()
+    assert (metric, option) == (pytest.approx(depth * 0.3048, rel=1e-6), "CMS")
+    kept = await units("LPS", convert=False)
+    assert kept["reloaded"] and await node() == (metric, "LPS")
+    assert (await tools("run", session_id="default"))["finished"]
+    with pytest.raises(ToolError, match="change_units needs type"):
+        await units()
+    with pytest.raises(ToolError, match="delete needs kind and ids"):
+        await tools("edit", session_id="default", action="delete", kind="node")
+
+
+async def test_keeping_the_numbers_of_a_project_is_refused_with_the_way_out(tools, inp_path):
+    await tools("open_model", path=inp_path, session_id="inp")
+    saved = await tools("save", session_id="inp", path="project.gpkg")
+    await tools("open_model", path=saved["path"], session_id="p")
+    change = {"session_id": "p", "action": "change_units", "type": "CMS", "convert": False}
+    assert "session(action='reset')" in (await tools("edit", **change))["refused"]
+    await tools("session", action="reset", session_id="p")
+    assert "refused" not in await tools("edit", **change)
+
+
+async def test_input_errors_name_their_section_and_line(tools, inp_path):
+    """Both ways of opening a bad file locate its errors; the list can be read again."""
+    from pathlib import Path
+
+    inp = Path(inp_path)
+    rows = "".join(f"BAD{n}  abc  4  0  0  0\n" for n in range(60))
+    text = inp.read_text().replace("[JUNCTIONS]\n", f"[JUNCTIONS]\n{rows}", 1)
+    inp.write_text(text)
+    first = text[: text.index("BAD0 ")].count("\n") + 1
+
+    with pytest.raises(ToolError, match=rf"\[JUNCTIONS\] line {first}: ERROR 211"):
+        await tools("open_model", path=inp_path)
+    opened = await tools("open_model", path=inp_path, lenient=True)
+    error = opened["errors"][0]
+    assert (error["section"], error["line"]) == ("JUNCTIONS", first)
+    assert error["message"].startswith("ERROR 211")
+    assert (len(opened["errors"]), opened["next_offset"]) == (50, 50)
+    assert opened["error_count"] >= 60
+    rest = await tools(
+        "session", action="state", session_id="default", offset=50, limit=opened["error_count"]
+    )
+    assert len(rest["errors"]) == opened["error_count"] - 50 and "next_offset" not in rest

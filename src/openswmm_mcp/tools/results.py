@@ -25,9 +25,11 @@ from openswmm.engine import (
 from openswmm_gymnasium.rewards.fit import FIT_METRICS, fit_metrics, read_observed_csv
 
 from openswmm_mcp import catalog as cat
+from openswmm_mcp import project as projects
 from openswmm_mcp._util.validation import resolve_path
 from openswmm_mcp.dependencies import get_session, get_session_manager
 from openswmm_mcp.errors import ErrorCode, ToolError, engine_error
+from openswmm_mcp.session import SimSession
 from openswmm_mcp.tools.model import summary
 
 _VARS = {
@@ -483,20 +485,39 @@ async def compare(
 # ---------------------------------------------------------------------------
 # export
 # ---------------------------------------------------------------------------
+async def _export_history(
+    session: SimSession, dest: Path, fmt: str, ref: str | None
+) -> dict[str, Any]:
+    def _write() -> None:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with projects.history(session) as h:
+            (h.export_inp if fmt == "inp_revision" else h.export_prov)(str(dest), ref)
+
+    await session.call(_write, context=f"exporting {fmt}")
+    return {"session_id": session.session_id, "path": str(dest), "format": fmt, "ref": ref}
+
+
 async def export(
     ctx: Context,
     session_id: str,
     path: str,
-    kind: str,
+    kind: str | None = None,
     fields: list[str] | None = None,
     variable: str | None = None,
-    format: Literal["csv", "json"] | None = None,
+    format: Literal["csv", "json", "inp_revision", "prov"] | None = None,
+    ref: str | None = None,
 ) -> dict:
-    """Write a table of object fields, or result time series for variable, to a file."""
+    """Write a table of object fields, or result time series for variable, to a file. For a
+    .gpkg project, "inp_revision" writes revision ref as .inp and "prov" its history (or run
+    ref) as PROV-JSON."""
     from openswmm_mcp.tools.access import get
 
     sm = get_session_manager(ctx)
     dest = resolve_path(path, str(sm.working_dir))
+    if format in ("inp_revision", "prov"):
+        return await _export_history(await get_session(ctx, session_id), dest, format, ref)
+    if kind is None:
+        raise ToolError(f"[{ErrorCode.VALIDATION_ERROR}] A table needs kind.")
     fmt = format or ("json" if dest.suffix.lower() == ".json" else "csv")
     if bool(fields) == bool(variable):
         raise ToolError(f"[{ErrorCode.VALIDATION_ERROR}] Pass either fields or variable.")

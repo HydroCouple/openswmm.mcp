@@ -45,7 +45,6 @@ _OUTPUT_ENUMS = {
     "system": "OutSystemVar",
 }
 _FUNCTION_MODULES = {"datetime": datetime_functions, "dates": dates_functions}
-_STRUCTURAL = re.compile(r"^(add|delete|remove|split|fuse|convert|pop)(_|$)")
 _WHERE = re.compile(r"^\s*([\w.]+)\s*(<=|>=|==|!=|<|>)\s*(.+?)\s*$")
 _OPS = {
     "<": lambda a, b: a < b,
@@ -217,7 +216,7 @@ async def describe(ctx: Context, topic: str = "", session_id: str | None = None)
                     out["values"] = f"unavailable: {type(exc).__name__}: {exc}"
             return out
         target, _, name = topic.rpartition(".")
-        member = cat.members(target).get(name) if target else None
+        member = cat.member(target, name) if target else None
         if member is None:
             raise ToolError(
                 f"[{ErrorCode.VALIDATION_ERROR}] Unknown topic '{topic}'."
@@ -250,9 +249,9 @@ def _ids(solver: Any, kind: str) -> list[str]:
 
 def _builder(session: SimSession) -> ModelBuilder:
     """The session's model builder, created on first use."""
-    if "builder" not in session.readers:
-        session.readers["builder"] = ModelBuilder()
-    return session.readers["builder"]
+    if session.builder is None:
+        session.builder = ModelBuilder()
+    return session.builder
 
 
 def _owner(session: SimSession, target: str, key: str | None) -> Any:
@@ -345,7 +344,7 @@ async def get(
     kind: str,
     fields: list[str],
     ids: list[str] | None = None,
-    limit: int = 200,
+    limit: int | None = None,
     offset: int = 0,
 ) -> dict:
     """Read fields for objects of one kind as a table (one column per field).
@@ -353,7 +352,8 @@ async def get(
     ids=None reads all objects using bulk reads. fields are catalog paths from `describe`,
     e.g. ["depth", "stats.max_depth", "storage.shape"]. A service such as "mass_balance" or
     "surface2d" is read the same way without ids. Values are in model units; units are
-    returned alongside.
+    returned alongside. limit caps the rows (default 200), or a service's arrays (default
+    2,000); pass "next_offset" as offset to read on.
     """
     session = await get_session(ctx, session_id)
     solver = session.require_solver()
@@ -367,27 +367,33 @@ async def get(
     if "collection" not in entry:
 
         def _service() -> dict:
-            values, errors = {}, {}
+            values, errors, more = {}, {}, []
             for f, m in members.items():
                 try:
-                    values[f] = cat.to_json(_read(session, m, None))
+                    value, after = cat.page(_read(session, m, None), offset, limit or cat.MAX_ARRAY)
+                    values[f] = cat.to_json(value, limit=max(limit or 0, cat.MAX_ARRAY))
+                    more.append(after)
                 except Exception as exc:
                     errors[f] = f"{type(exc).__name__}: {exc}"
             out = {"target": kind, "values": values, "units": units}
+            if any(more):
+                out["next_offset"] = max(filter(None, more))
             if errors:
                 out["errors"] = errors
             return out
 
         return await session.call(_service, context="get")
 
+    rows = limit or 200
+
     def _elements() -> dict:
         all_ids = _ids(solver, kind) if ids is None else list(ids)
-        page = all_ids[offset : offset + limit]
+        page = all_ids[offset : offset + rows]
         columns, errors = {}, {}
         for f, m in members.items():
             if ids is None and m.get("bulk"):
                 bulk = cat.lookup_bulk(solver, m["bulk"])
-                columns[f] = cat.to_json(bulk[offset : offset + limit], limit=limit)
+                columns[f] = cat.to_json(bulk[offset : offset + rows], limit=rows)
                 continue
             values = []
             for key in page:
@@ -404,8 +410,8 @@ async def get(
             "units": units,
             "total": len(all_ids),
         }
-        if offset + limit < len(all_ids):
-            out["next_offset"] = offset + limit
+        if offset + rows < len(all_ids):
+            out["next_offset"] = offset + rows
         if errors:
             out["errors"] = errors
         return out
@@ -423,11 +429,14 @@ async def set_fields(
     apply even when others fail.
     """
     session = await get_session(ctx, session_id)
+    session.require_full("be changed")
     base = get_session_manager(ctx).working_dir
     cat.require_target(kind)
 
     def _run() -> dict:
         results = []
+        if kind != "builder":
+            session.edited(structure=False)
         for change in changes:
             key, name = change.get("id"), change.get("field", "")
             result: dict[str, Any] = {"id": key, "field": name}
@@ -525,6 +534,13 @@ _ROOT_CLASSES = {
     "trace": FlowTracer,
     "heat_snapshot": HeatSnapshot,
 }
+# Roots that live only in the Python process that builds them.
+_PROCESS_ONLY = {
+    "split_frame": "Native split frames require in-process Python ownership and cannot be "
+    "passed over MCP.",
+    "refinement_forest": "A refinement forest lives only in the Python process that builds it "
+    "and cannot be kept between MCP calls; build it with openswmm.engine.RefinementForest.",
+}
 # Objects the session caches and closes itself.
 _CACHED = {"output", "geopackage", "builder", "surface_output"}
 _US_FT_TO_M = 0.3048
@@ -615,25 +631,13 @@ def _standalone(
     """Take a standalone target's constructor arguments out of *args*; return a factory for
     the object its method runs on (constructed or cached), so the method's own arguments
     are checked before anything is opened."""
-    if target == "split_frame":
+    if target not in _ROOT_CLASSES:
 
-        def _unsupported_frame() -> Any:
-            raise ToolError(
-                f"[{ErrorCode.NOT_SUPPORTED}] Native split frames require in-process "
-                "Python ownership and cannot be passed over MCP."
-            )
+        def _unsupported() -> Any:
+            reason = _PROCESS_ONLY.get(target, f"'{target}' has no MCP handler.")
+            raise ToolError(f"[{ErrorCode.NOT_SUPPORTED}] {reason}")
 
-        return _unsupported_frame
-    if target == "refinement_forest":
-
-        def _unsupported_forest() -> Any:
-            raise ToolError(
-                f"[{ErrorCode.NOT_SUPPORTED}] A refinement forest lives only in the Python "
-                "process that builds it and cannot be kept between MCP calls; build it with "
-                "openswmm.engine.RefinementForest."
-            )
-
-        return _unsupported_forest
+        return _unsupported
     if member.get("static"):
         if target == "xsect" and isinstance(args.get("link"), str):
             args["link"] = session.require_solver().links[args["link"]]
@@ -677,9 +681,7 @@ def _standalone(
             return session.readers[key]
 
         return _gpkg
-    if target == "hotstart":
-        return lambda: HotStart.open(path)
-    raise ToolError(f"[{ErrorCode.NOT_SUPPORTED}] '{target}' has no MCP handler.")
+    return lambda: HotStart.open(path)  # the last of _ROOT_CLASSES
 
 
 class _ClosingHandle:
@@ -702,20 +704,32 @@ def _require_tool(tool: str, member: dict) -> None:
         raise ToolError(f"[{ErrorCode.NOT_SUPPORTED}] {member['path']} {why}: use {right}.")
 
 
-def _result(target: str, method: str, result: Any, cut: list[int]) -> dict:
-    out = {"target": target, "method": method, "result": result}
-    if cut:
-        out["truncated"] = True  # an array longer than cat.MAX_ARRAY was cut
+def _page(result: Any, offset: int, limit: int) -> dict:
+    """The page of a method's result as JSON; ``truncated`` when anything was left out."""
+    cut: list[int] = []
+    value, after = cat.page(result, offset, limit)
+    out = {"result": cat.to_json(value, limit=max(limit, cat.MAX_ARRAY), cut=cut)}
+    if cut or after:
+        out["truncated"] = True
+    if after:
+        out["next_offset"] = after
     return out
 
 
 async def _dispatch(
-    ctx: Context, tool: str, session_id: str, target: str, method: str, args: dict[str, Any] | None
+    ctx: Context,
+    tool: str,
+    session_id: str,
+    target: str,
+    method: str,
+    args: dict[str, Any] | None,
+    offset: int,
+    limit: int,
 ) -> dict:
     session = await get_session(ctx, session_id)
     base = get_session_manager(ctx).working_dir
     args = dict(args or {})
-    cut: list[int] = []
+    called = {"target": target, "method": method}
     if target in _FUNCTION_MODULES:
         functions = cat.catalog()["functions"].get(f"_{target}", {})
         if method not in functions:
@@ -727,15 +741,17 @@ async def _dispatch(
         _require_tool(tool, member)
         positional, keywords = _bind(member, args, session, base)
         result = getattr(_FUNCTION_MODULES[target], method)(*positional, **keywords)
-        return _result(target, method, cat.to_json(result, cut=cut), cut)
+        return called | _page(result, offset, limit)
 
     name, key = cat.parse_target(target)
     entry = cat.require_target(name)
+    name = cat.canonical(name)
     if name == "solver" and method in cat.SOLVER_DENY:
         raise ToolError(
-            f"[{ErrorCode.NOT_SUPPORTED}] Use the run/session/save tools for solver.{method}."
+            f"[{ErrorCode.NOT_SUPPORTED}] Use the open_model/run/session/save tools for "
+            f"solver.{method}."
         )
-    member = cat.members(name).get(method)
+    member = cat.member(name, method)
     if member is None or member["form"] == "property":
         methods = [m for m, e in cat.members(name).items() if e["form"] != "property"]
         hint = " It is a field: use get/set." if member else cat.suggest(method, methods)
@@ -743,45 +759,63 @@ async def _dispatch(
             f"[{ErrorCode.VALIDATION_ERROR}] '{method}' is not a method of '{name}'.{hint}"
         )
     _require_tool(tool, member)
+    standalone, effect = "construct" in entry, member["effect"]
+    if tool == "call" and not standalone:
+        session.require_full("be changed or written")
+    changes = effect in ("write", "structural") and not standalone and not args.get("dry_run")
 
-    def _run() -> Any:
-        if "construct" in entry:
+    def _run() -> dict:
+        if standalone:
             make = _standalone(session, name, member, args, base)
         else:
             solver = session.require_solver()
             make = lambda: cat.resolve(solver, name, key)  # noqa: E731
         if member["form"] == "item":
-            return cat.to_json(_item(make(), method, member, args), cut=cut)
+            result = _item(make(), method, member, args)
+            if changes:
+                session.edited(structure=effect == "structural")
+            return _page(result, offset, limit)
         positional, keywords = _bind(member, args, session, base)
         obj = make()
         try:
-            if name == "editor" or _STRUCTURAL.match(method):
-                session.structure_edited = True  # before mutating
-            return cat.to_json(getattr(obj, method)(*positional, **keywords), cut=cut)
+            if changes:
+                session.edited(structure=effect == "structural")
+            return _page(getattr(obj, member["name"])(*positional, **keywords), offset, limit)
         finally:
             if name == "hotstart" and not member.get("static"):
                 obj.close()
 
-    result = await session.call(_run, context=f"{target}.{method}")
-    return _result(target, method, result, cut)
+    return called | await session.call(_run, context=f"{target}.{method}")
 
 
 async def inspect(
-    ctx: Context, session_id: str, target: str, method: str, args: dict[str, Any] | None = None
+    ctx: Context,
+    session_id: str,
+    target: str,
+    method: str,
+    args: dict[str, Any] | None = None,
+    offset: int = 0,
+    limit: int = cat.MAX_ARRAY,
 ) -> dict:
     """Invoke an engine method that only reads: one `describe` lists with tool "inspect".
 
     It changes neither the model, the engine state nor any file. target and args are as for
     `call`, e.g. inspect("s", "spatial", "node_coords") or
     inspect("s", "xsect", "area", {"shape": "CIRCULAR", "geom1": 1.0, "units": "US", "depth": 0.5}).
-    A method that changes something is refused and names `call`. "truncated": true marks a
-    result whose arrays were cut at 2,000 entries.
+    A method that changes something is refused and names `call`. Arrays are returned limit
+    entries at a time: "truncated": true marks a cut one, "next_offset" where to read on.
     """
-    return await _dispatch(ctx, "inspect", session_id, target, method, args)
+    return await _dispatch(ctx, "inspect", session_id, target, method, args, offset, limit)
 
 
 async def call(
-    ctx: Context, session_id: str, target: str, method: str, args: dict[str, Any] | None = None
+    ctx: Context,
+    session_id: str,
+    target: str,
+    method: str,
+    args: dict[str, Any] | None = None,
+    offset: int = 0,
+    limit: int = cat.MAX_ARRAY,
 ) -> dict:
     """Invoke an engine method that changes the model or engine state, or reads or writes a
     file: one `describe` lists with tool "call". A method that only reads runs through `inspect`.
@@ -795,4 +829,4 @@ async def call(
     keyword arguments matching the catalog signature,
     e.g. call("s", "forcing", "node_lat_inflow", {"node": "J1", "value": 2.5, "persist": true}).
     """
-    return await _dispatch(ctx, "call", session_id, target, method, args)
+    return await _dispatch(ctx, "call", session_id, target, method, args, offset, limit)

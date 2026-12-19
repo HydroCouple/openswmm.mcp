@@ -21,6 +21,17 @@ class ErrorCode:
     DEPENDENCY_MISSING: str = "DEPENDENCY_MISSING"
 
 
+#: The code of a refused history call (``openswmm.engine.HistoryError.reason``).
+_HISTORY = {
+    "not_found": ErrorCode.ELEMENT_NOT_FOUND,
+    "dirty": ErrorCode.INVALID_STATE,
+    "no_working_copy": ErrorCode.INVALID_STATE,
+    "ambiguous": ErrorCode.VALIDATION_ERROR,
+    "exists": ErrorCode.VALIDATION_ERROR,
+    "invalid": ErrorCode.VALIDATION_ERROR,
+}
+
+
 def engine_error(exc: BaseException, context: str = "") -> ToolError:
     """Translate an engine or Python exception raised by a binding call.
 
@@ -36,6 +47,9 @@ def engine_error(exc: BaseException, context: str = "") -> ToolError:
         code = ErrorCode.INVALID_STATE
     elif isinstance(exc, StaleObjectError):
         code = ErrorCode.STALE_OBJECT
+    elif type(exc).__name__ == "HistoryError":  # exists only in a GeoPackage build
+        code = _HISTORY.get(exc.reason, ErrorCode.ENGINE_ERROR)
+        where = f" (reason: {exc.reason}){where}"
     elif isinstance(exc, KeyError):
         code = ErrorCode.ELEMENT_NOT_FOUND
     elif isinstance(exc, EngineError):

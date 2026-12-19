@@ -29,7 +29,7 @@ dependencies = [
     "pydantic-settings>=2.0",
     "numpy>=1.21",
     # The handle-based v6 engine with its API catalog (openswmm.engine.catalog).
-    "openswmm>=6.0.0a4.dev2",
+    "openswmm>=6.0.0a4",
     # Fit metrics for compare (openswmm_gymnasium.rewards.fit); its base install needs only
     # gymnasium and numpy beyond the engine. 0.1.0.dev2: behavioral sets, prediction bands
     # and decision_values (gym_score, platform derive).

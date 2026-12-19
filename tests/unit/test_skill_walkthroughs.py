@@ -448,3 +448,50 @@ async def test_model_provenance(ledger_tools, inp_path, output_dir):
                 "as_of", "as_known", "ledger_path"):  # fmt: skip
         assert key in prov
     assert {s["id"] for s in prov["sources"]} >= {source_id}
+
+
+async def test_scenario_management(tools, inp_path, output_dir):
+    """scenario-management: open a project, branch, commit, compare, run, hand over a patch."""
+    await tools("open_model", path=inp_path)
+    await tools("save", session_id="default", path="model.gpkg")
+    opened = await tools("open_model", path="model.gpkg", session_id="p")
+    assert opened["files"]["project"].endswith("model.gpkg")
+
+    async def scenario(action, **arguments) -> dict:
+        return await tools("scenario", session_id="p", action=action, **arguments)
+
+    assert (await scenario("status"))["status"]["base_revision_id"] == ""
+    first = await scenario("commit", message="Existing system")
+    assert first["changed"] and not first["status"]["dirty"]
+    assert first["status"]["scenario"] == "Baseline"
+    await scenario("create", name="upsized-trunk")
+    assert (await scenario("switch", ref="upsized-trunk"))["status"]["scenario"] == "upsized-trunk"
+    change = {"id": "C10", "field": "xsect", "value": ["TRAPEZOIDAL", 4.0, 5, 5, 5]}
+    done = await tools("set", session_id="p", kind="link", changes=[change])
+    assert done["results"][0]["ok"], done
+    assert (await scenario("commit", message="Deepen C10 to 4 ft"))["changed"]
+    span = {"ref": "Baseline", "to_ref": "upsized-trunk"}
+    assert {c["object_id"] for c in (await scenario("compare", **span))["items"]} == {"C10"}
+
+    base = await tools(
+        "export", session_id="p", path="base.inp", format="inp_revision", ref="Baseline"
+    )
+    await tools("open_model", path=base["path"], session_id="base")
+    for session_id in ("base", "p"):
+        await _results(tools, session_id)
+    assert await tools("compare", a="base", b="p", kind="node", variable="depth")
+
+    patch = await scenario("patch_create", path="upsize.swmmpatch", **span)
+    await tools("export", session_id="p", path="history.json", format="prov")
+    await scenario("switch", ref="Baseline")
+    check = await scenario("check_patch", path=patch["path"])
+    assert (check["conflicts"], check["applied"]) == (0, False)
+    applied = await scenario("apply_patch", path=patch["path"], message="Take the upsizing")
+    assert applied["applied"] and applied["refused"] is None and applied["revision_id"]
+
+
+def test_every_skill_has_a_walkthrough():
+    from openswmm_mcp.skills import __file__ as package
+
+    skills = {p.parent.name.replace("-", "_") for p in Path(package).parent.glob("*/SKILL.md")}
+    assert {name for name in skills if f"test_{name}" not in globals()} == set()

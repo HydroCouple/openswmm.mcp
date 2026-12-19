@@ -1,18 +1,45 @@
-"""A local run writes platform-format manifests that the water ontology loads (plan 2.4).
+"""Who a local run is recorded for: in its GeoPackage results file, and in the platform-format
+manifests that the water ontology loads (plan 2.4).
 
-Needs hydrocouple.platform (the ``platform`` extra) to write the manifests and water-ontology
-to load them. Files land in ``tests/_output/test_local_provenance/``.
+The manifests need hydrocouple.platform (the ``platform`` extra) to write them and
+water-ontology to load them. Files land in ``tests/_output/test_local_provenance/``.
 """
 
 from __future__ import annotations
 
+import contextlib
 import getpass
 import json
+import sqlite3
 from pathlib import Path
 
 import pytest
 
-pytest.importorskip("hydrocouple_platform.packaging")
+from openswmm_mcp import __version__
+
+
+async def test_a_run_names_who_started_it(tools, inp_path, output_dir):
+    """The engine writes the person, the journal and this client into a GeoPackage results file."""
+    results = output_dir / "results.gpkg"
+    inp = Path(inp_path)
+    inp.write_text(
+        inp.read_text().replace(
+            "[OPTIONS]\n",
+            "[OPTIONS]\nIO_OUTPUT_WRITER org.hydrocouple.openswmm.plugins.geopackage\n"
+            f"IO_OUTPUT_PATH {results}\n",
+            1,
+        )
+    )
+    await tools("open_model", path=inp_path, session_id="g")
+    assert (await tools("run", session_id="g"))["finished"]
+    await tools("session", action="close", session_id="g")
+    (journal,) = (output_dir / "journal").glob("*.jsonl")
+    with contextlib.closing(sqlite3.connect(results)) as con:
+        rows = con.execute(
+            "SELECT author, agent_session, app FROM simulations "
+            "WHERE status IS NOT 'model' AND status IS NOT 'snapshot'"
+        ).fetchall()
+    assert rows == [(getpass.getuser(), journal.stem, f"openswmm.mcp {__version__}")]
 
 
 async def test_local_manifests_are_opt_in(tools, inp_path):
@@ -23,6 +50,7 @@ async def test_local_manifests_are_opt_in(tools, inp_path):
 async def test_a_local_run_and_its_journal_load_as_a_platform_run(
     inp_path, output_dir, monkeypatch
 ):
+    pytest.importorskip("hydrocouple_platform.packaging")
     from fastmcp import Client
 
     from openswmm_mcp.server import build_server

@@ -27,6 +27,7 @@ TOOLS = {
     "inspect",
     "call",
     "edit",
+    "scenario",
     "timeseries",
     "report",
     "compare",

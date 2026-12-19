@@ -31,6 +31,7 @@ CORE = {
     "inspect",
     "call",
     "edit",
+    "scenario",
     "timeseries",
     "report",
     "compare",
@@ -41,9 +42,9 @@ GYM = {"gym_describe", "gym_config", "gym_env", "gym_job", "gym_score"}
 #: finding tool (ecosystem plan, work package 1.8) and platform_study (M7, decision A,
 #: which raised the budget by one tool).
 PLATFORM_TOOLS_RESERVED = 9
-PLATFORM_CHARS_RESERVED = 9 * 1_500
+PLATFORM_CHARS_RESERVED = 12_000  # they measure 11,705; every toolset together is checked below
 LEDGER = {"tally", "sources", "locate"}
-MAX_TOOLS = 33  # 15 core + 5 gym + 9 platform + 3 ledger + run_python
+MAX_TOOLS = 34  # 16 core + 5 gym + 9 platform + 3 ledger + run_python
 MAX_CHARS = 40_000  # ~11k tokens for every tool definition together
 
 
@@ -76,7 +77,7 @@ async def test_reads_can_be_approved_without_writes():
     }
     read_only = {name for name, a in hints.items() if a.get("readOnlyHint")}
     assert read_only == {"describe", "find", "get", "inspect", "timeseries", "report", "compare"}
-    for name in ("set", "call", "edit"):
+    for name in ("set", "call", "edit", "scenario"):
         assert hints[name] == {"readOnlyHint": False, "destructiveHint": True}, name
 
 
@@ -87,7 +88,7 @@ async def test_every_toolset_together_fits_the_budget():
         ServerSettings(toolsets="core,gym,platform,ledger", enable_python=True)
     )
     names = [d["name"] for d in definitions]
-    assert len(names) == 15 + 5 + 9 + 3 + 1 <= MAX_TOOLS, names
+    assert len(names) == 16 + 5 + 9 + 3 + 1 <= MAX_TOOLS, names
     assert len(json.dumps(definitions)) <= MAX_CHARS
 
 

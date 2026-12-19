@@ -157,7 +157,8 @@ async def test_each_method_runs_through_exactly_one_tool(tools, output_dir):
                 problems.append(f"{name}.{method}: {exc}")
         checked[right] += 1
     assert problems == []
-    assert checked["inspect"] > 200 and checked["call"] > 500, checked
+    total = sum(1 for _ in _methods())
+    assert sum(checked.values()) > 0.9 * total and min(checked.values()) > 0, (checked, total)
 
 
 async def test_required_arguments_are_named(tools, output_dir):
@@ -178,7 +179,8 @@ async def test_required_arguments_are_named(tools, output_dir):
         if message is None or f"Missing argument '{required[0]}'" not in message:
             problems.append(f"{name}.{method}: {message}")
     assert problems == []
-    assert checked > 450
+    total = sum(1 for _, _, member in _methods() if _required(member))
+    assert checked > 0.9 * total, (checked, total)
 
 
 async def test_zero_argument_methods_run_on_a_fresh_session(tools, output_dir):
@@ -204,4 +206,5 @@ async def test_zero_argument_methods_run_on_a_fresh_session(tools, output_dir):
         elif SIGNATURE_BUG.search(message) or not REFUSED.search(message):
             problems.append(f"{name}.{method}: {message}")
     assert problems == []
-    assert ran > 60
+    total = sum(1 for _, _, member in _methods() if not _required(member))
+    assert ran > 0.5 * total, (ran, total)  # the rest refuse a model that has not run

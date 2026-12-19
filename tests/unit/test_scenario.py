@@ -1,0 +1,270 @@
+"""Scenarios, revisions and patches of a GeoPackage project, through the ``scenario`` tool.
+
+Projects, patches and exports land in ``tests/_output/test_scenario/`` for review.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import getpass
+import json
+import shutil
+import sqlite3
+from typing import get_args, get_type_hints
+
+import pytest
+from fastmcp.exceptions import ToolError
+from openswmm.engine import GeoPackage, History
+
+from openswmm_mcp import journal
+from openswmm_mcp.tools import scenario as module
+
+
+@pytest.fixture
+async def project(tools, inp_path, output_dir) -> str:
+    """A project file holding the sample model, open as session "p"."""
+    await tools("open_model", path=inp_path, session_id="source")
+    saved = await tools("save", session_id="source", path="project.gpkg")
+    await tools("session", action="close", session_id="source")
+    await tools("open_model", path=saved["path"], session_id="p")
+    return saved["path"]
+
+
+async def _depth(tools, session_id="p", node="J1") -> float:
+    table = await tools("get", session_id=session_id, kind="node", fields=["max_depth"], ids=[node])
+    return table["columns"]["max_depth"][0]
+
+
+async def _deepen(tools, value, session_id="p", node="J1") -> None:
+    change = {"id": node, "field": "max_depth", "value": value}
+    done = await tools("set", session_id=session_id, kind="node", changes=[change])
+    assert done["results"][0]["ok"], done
+
+
+async def test_a_scenario_from_edit_to_patch_to_provenance(tools, project, output_dir):
+    """Plan 3.5: open, edit, commit, switch, compare, patch, apply elsewhere, export."""
+
+    async def scenario(action, session_id="p", **arguments) -> dict:
+        return await tools("scenario", session_id=session_id, action=action, **arguments)
+
+    before = await _depth(tools)
+    other = output_dir / "other.gpkg"
+    shutil.copy(project, other)
+
+    # The base, then a second scenario with one edit.
+    base = await scenario("commit", message="Existing system")
+    assert base["changed"] and not base["status"]["dirty"]
+    main = base["status"]["scenario"]
+    await scenario("create", name="deeper", message="Deepen J1")
+    await scenario("switch", ref="deeper")
+    await _deepen(tools, before + 2)
+    status = await scenario("status")
+    assert status["unsaved_edits"] and not status["status"]["dirty"]  # only in the session yet
+    done = await scenario("commit", message="Deepen J1 by 2")
+    assert done["changed"] and "unsaved_edits" not in done
+    assert not (await scenario("commit", message="Nothing new"))["changed"]
+
+    # Who committed is the server's user and journal, not something the caller says.
+    log = await scenario("log")
+    assert log["items"][0]["message"] == "Deepen J1 by 2"
+    assert log["items"][0]["author"] == getpass.getuser()
+    assert log["items"][0]["agent_session"].startswith("jr_")
+    assert log["items"][0]["app"].startswith("openswmm.mcp ")
+    assert (await scenario("log", limit=1))["next_offset"] == 1
+
+    # Switching gives the session the other scenario's model.
+    back = await scenario("switch", ref=main)
+    assert back["status"]["scenario"] == main and back["model"]["counts"]
+    assert await _depth(tools) == before
+    changes = await scenario("compare", ref=main, to_ref="deeper")
+    (change,) = changes["items"]
+    assert (change["object_id"], change["column_name"]) == ("J1", "max_depth")
+    assert float(change["new_value"]) == before + 2
+
+    # The change as a patch, applied to another copy of the project.
+    patch = await scenario("patch_create", path="deeper.swmmpatch", ref=main, to_ref="deeper")
+    text = (await scenario("patch_text", ref=main, to_ref="deeper"))["text"]
+    assert "J1" in text and (output_dir / "deeper.swmmpatch").is_file()
+    await tools("open_model", path=str(other), session_id="o")
+    check = await scenario("check_patch", "o", path=patch["path"])
+    assert (check["clean"], check["conflicts"], check["applied"]) == (1, 0, False)
+    assert await _depth(tools, "o") == before
+    applied = await scenario("apply_patch", "o", path=patch["path"], message="Take deeper")
+    assert applied["applied"] and applied["revision_id"] and not applied["status"]["dirty"]
+    assert await _depth(tools, "o") == before + 2
+    assert (await tools("run", session_id="o"))["finished"]
+
+    # What each project knows about itself, as files.
+    old = await tools(
+        "export", session_id="p", path="deeper.inp", format="inp_revision", ref="deeper"
+    )
+    await tools("open_model", path=old["path"], session_id="i")
+    assert await _depth(tools, "i") == before + 2
+    prov = await tools("export", session_id="o", path="prov.json", format="prov")
+    assert "entity" in json.loads((output_dir / "prov.json").read_text()), prov
+
+
+async def test_reverting_a_commit_gives_the_session_the_old_model(tools, project):
+    before = await _depth(tools)
+    await tools("scenario", session_id="p", action="commit", message="Base")
+    await _deepen(tools, before + 1)
+    bad = await tools("scenario", session_id="p", action="commit", message="A mistake")
+    undone = await tools("scenario", session_id="p", action="revert", ref=bad["revision_id"])
+    assert undone["model"] and await _depth(tools) == before
+    log = await tools("scenario", session_id="p", action="log")
+    assert log["total"] >= 3
+
+
+async def test_structural_edits_are_committed_too(tools, project):
+    base = await tools("scenario", session_id="p", action="commit", message="Base")
+    await tools(
+        "edit",
+        session_id="p",
+        action="add",
+        kind="node",
+        ids=["N9"],
+        type="JUNCTION",
+        properties={"invert_elev": 5.0},
+    )
+    done = await tools("scenario", session_id="p", action="commit", message="Add N9")
+    assert done["changed"]
+    span = {"ref": base["revision_id"], "to_ref": done["revision_id"]}
+    changes = await tools("scenario", session_id="p", action="compare", **span)
+    assert {(c["object_id"], c["change"]) for c in changes["items"]} == {("N9", "added")}
+
+
+async def test_switching_keeps_or_drops_uncommitted_edits_as_told(tools, project):
+    before = await _depth(tools)
+    base = await tools("scenario", session_id="p", action="commit", message="Base")
+    await tools("scenario", session_id="p", action="create", name="alt")
+    main = base["status"]["scenario"]
+    await _deepen(tools, before + 1)
+    await tools("scenario", session_id="p", action="commit", message="Deepen J1")
+    await _deepen(tools, before + 3)
+    with pytest.raises(ToolError, match=r"INVALID_STATE.*reason: dirty"):
+        await tools("scenario", session_id="p", action="switch", ref="alt")
+    assert await _depth(tools) == before + 3  # refused: the session keeps its edits
+    await tools("scenario", session_id="p", action="switch", ref="alt", on_dirty="discard")
+    assert await _depth(tools) == before
+
+    # A new scenario at the same revision takes uncommitted edits with it.
+    await _deepen(tools, before + 4)
+    await tools("scenario", session_id="p", action="create", name="aside")
+    moved = await tools("scenario", session_id="p", action="switch", ref="aside")
+    assert moved["status"]["dirty"] and await _depth(tools) == before + 4
+    await tools("scenario", session_id="p", action="commit", message="Set aside")
+    await tools("scenario", session_id="p", action="switch", ref=main)
+    assert await _depth(tools) == before + 1
+    await tools("scenario", session_id="p", action="switch", ref="aside")
+    assert await _depth(tools) == before + 4
+
+
+async def test_another_programs_changes_are_not_overwritten(tools, project, output_dir):
+    """SWMMVis or the command line may save the same project between two calls."""
+    await tools("scenario", session_id="p", action="commit", message="Base")
+    await tools("open_model", path=project, session_id="vis")
+    await _deepen(tools, 20.0, "vis")
+    await tools("save", session_id="vis", path=project)
+    await _deepen(tools, 30.0, "p", "J2")
+    for tool, arguments in (
+        ("scenario", {"action": "commit", "message": "Mine"}),
+        ("save", {"path": project}),
+    ):
+        with pytest.raises(ToolError, match="STALE_OBJECT.*changed by another program"):
+            await tools(tool, session_id="p", **arguments)
+    assert (await tools("save", session_id="p", path="mine.gpkg"))["path"]
+    await tools("session", action="close", session_id="p")
+    await tools("open_model", path=project, session_id="p")
+    assert await _depth(tools) == 20.0
+
+
+async def test_a_conflicting_patch_changes_nothing_until_answered(tools, project, output_dir):
+    before = await _depth(tools)
+    other = output_dir / "other.gpkg"
+    shutil.copy(project, other)
+    await tools("scenario", session_id="p", action="commit", message="Base")
+    await _deepen(tools, before + 2)
+    saved = await tools("save", session_id="p", path="change.swmmpatch")
+    assert saved["format"] == "swmmpatch"
+
+    await tools("open_model", path=str(other), session_id="o")
+    await _deepen(tools, before + 5, "o")
+    patch = {"session_id": "o", "path": saved["path"]}
+    refused = await tools("scenario", action="apply_patch", **patch)
+    assert (refused["applied"], refused["refused"]) == (False, "conflict")
+    assert await _depth(tools, "o") == before + 5
+    taken = await tools(
+        "scenario", action="apply_patch", mode="interactive", resolutions={"0": "take"}, **patch
+    )
+    assert taken["applied"] and await _depth(tools, "o") == before + 2
+    undone = await tools("scenario", action="apply_patch", reverse=True, **patch)
+    assert undone["applied"] and await _depth(tools, "o") == before
+
+
+async def test_the_rest_of_the_actions(tools, project):
+    async def scenario(action, **arguments) -> dict:
+        return await tools("scenario", session_id="p", action=action, **arguments)
+
+    await scenario("enable")
+    assert (await scenario("adopt"))["revisions"] >= 0
+    await scenario("commit", message="Base")
+    await scenario("tag", name="issued", message="Sent for review")
+    refs = {r["name"]: r["kind"] for r in (await scenario("refs"))["items"]}
+    assert refs["issued"] == "milestone"
+    await _deepen(tools, 11.0)
+    await scenario("journal_append", message="Deepen J1", kinds=["node"], ids=["J1"])
+    assert "Deepen J1" in (await scenario("journal_draft"))["message"]
+    await scenario("journal_undo")
+    assert "Deepen J1" not in (await scenario("journal_draft"))["message"]
+    await scenario("journal_redo")
+    assert "Deepen J1" in (await scenario("journal_draft"))["message"]
+    with pytest.raises(ToolError, match="no run no-such-run"):
+        await scenario("run_revision", ref="no-such-run")
+
+
+async def test_refusals_say_what_to_do(tools, inp_path, project):
+    await tools("open_model", path=inp_path, session_id="plain")
+    with pytest.raises(ToolError, match=r"has no project. Save its model with save"):
+        await tools("scenario", session_id="plain", action="status")
+    with pytest.raises(ToolError, match="switch needs ref"):
+        await tools("scenario", session_id="p", action="switch")
+    with pytest.raises(ToolError, match=r"ELEMENT_NOT_FOUND.*reason: not_found"):
+        await tools("scenario", session_id="p", action="switch", ref="nowhere")
+    with pytest.raises(ToolError, match="keyed by change number"):
+        await tools(
+            "scenario",
+            session_id="p",
+            action="check_patch",
+            path="x.swmmpatch",
+            resolutions={"J1": "take"},
+        )
+    await tools("run", session_id="p", until="+1h")
+    with pytest.raises(ToolError, match="running"):
+        await tools("scenario", session_id="p", action="switch", ref="main")
+
+
+def _contents(path: str) -> list[str]:
+    """Every row of the file, but for the counters that opening a GeoPackage alone moves."""
+    with contextlib.closing(sqlite3.connect(path)) as con:
+        return [row for row in con.iterdump() if "sqlite_sequence" not in row]
+
+
+async def test_reading_actions_leave_the_project_alone(tools, project):
+    """What the journal records as a read writes nothing, edits in the session included."""
+    await tools("scenario", session_id="p", action="commit", message="Base")
+    await _deepen(tools, 12.0)
+    held = _contents(project)
+    for action in ("status", "log", "refs", "compare", "patch_text", "journal_draft"):
+        assert journal.effect_of("scenario", {"action": action}) == "read"
+        assert (await tools("scenario", session_id="p", action=action))["unsaved_edits"], action
+    assert _contents(project) == held
+
+
+def test_every_history_method_is_reached():
+    """A method the engine adds to History needs an action here, or a tool that calls it."""
+    actions = set(get_args(get_type_hints(module.scenario)["action"]))
+    methods = {m for m in vars(History) if not m.startswith("_")}
+    assert methods - actions == {"export_inp", "export_prov"}  # export(format=...)
+    assert actions <= methods
+    assert set(journal._BY_ACTION["scenario"]) <= actions and set(module._NEEDS) <= actions
+    assert GeoPackage  # History needs a build with GeoPackage support
