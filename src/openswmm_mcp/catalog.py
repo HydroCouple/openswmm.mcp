@@ -330,7 +330,7 @@ def to_json(
         if value.dtype.names:
             value = [dict(zip(value.dtype.names, row)) for row in value[:limit]]
             return [to_json(v, limit, _depth + 1, cut) for v in value]
-        flat = value if value.ndim <= 1 else value.reshape(len(value), -1)
+        flat = value if value.ndim <= 1 or value.size == 0 else value.reshape(len(value), -1)
         out = [to_json(v, limit, _depth + 1, cut) for v in flat[:limit].tolist()]
         return out
     if hasattr(value, "_asdict"):

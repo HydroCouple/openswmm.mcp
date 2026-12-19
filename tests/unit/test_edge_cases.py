@@ -25,6 +25,12 @@ def test_to_json_numpy_scalars_and_dates():
     assert cat.to_json(time(12, 30)) == "12:30:00"
 
 
+def test_to_json_array_without_rows():
+    """A method that returns (0, n) rows, as a mesh without a refinement tree does."""
+    assert cat.to_json(np.zeros((0, 3), dtype=np.int32)) == []
+    assert cat.to_json((np.zeros((0, 3)), np.ones((1, 2)))) == [[], [[1.0, 1.0]]]
+
+
 async def test_failed_edit_then_run_rebuilds(tools, inp_path):
     await tools("open_model", path=inp_path)
     with pytest.raises(ToolError):  # N9 is added, then the duplicate J1 fails

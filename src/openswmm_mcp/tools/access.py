@@ -624,6 +624,16 @@ def _standalone(
             )
 
         return _unsupported_frame
+    if target == "refinement_forest":
+
+        def _unsupported_forest() -> Any:
+            raise ToolError(
+                f"[{ErrorCode.NOT_SUPPORTED}] A refinement forest lives only in the Python "
+                "process that builds it and cannot be kept between MCP calls; build it with "
+                "openswmm.engine.RefinementForest."
+            )
+
+        return _unsupported_forest
     if member.get("static"):
         if target == "xsect" and isinstance(args.get("link"), str):
             args["link"] = session.require_solver().links[args["link"]]
