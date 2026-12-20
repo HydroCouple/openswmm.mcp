@@ -16,6 +16,7 @@ import json
 
 import pytest
 
+from openswmm_mcp import __version__
 from openswmm_mcp.config import ServerSettings
 from openswmm_mcp.server import build_server
 
@@ -142,6 +143,7 @@ async def test_stdio_handshake_as_a_desktop_client(toolsets, inp_path, output_di
     )
     async with Client(transport) as client:
         assert client.initialize_result.serverInfo.name
+        assert client.initialize_result.serverInfo.version == __version__
         tools = await client.list_tools()
         expected = CORE | GYM if "gym" in toolsets else CORE
         assert {t.name for t in tools} == expected

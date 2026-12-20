@@ -168,6 +168,7 @@ version is now `0.2.0.dev0`.
 
 ### Fixed
 
+- The server tells clients its own version; it gave FastMCP's.
 - **Deleting a curve, series or pattern still in use** names the objects that use it and goes
   on with the other ids, instead of failing the whole call with "Unknown error". A property
   refused while adding an object no longer hides the ones that were set.

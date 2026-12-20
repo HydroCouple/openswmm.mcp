@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from fastmcp import FastMCP
 
+from openswmm_mcp import __version__
 from openswmm_mcp.auth import create_auth
 from openswmm_mcp.config import ServerSettings
 from openswmm_mcp.dependencies import server_lifespan, toolsets
@@ -86,6 +87,7 @@ def build_server(settings: ServerSettings | None = None) -> FastMCP:
     read_only = {fn.__name__ for fn in READ_ONLY}
     server = FastMCP(
         "OpenSWMM",
+        version=__version__,  # else clients are told FastMCP's
         instructions=INSTRUCTIONS,
         lifespan=server_lifespan,
         auth=create_auth(settings),  # None on stdio
