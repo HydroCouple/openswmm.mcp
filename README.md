@@ -86,7 +86,7 @@ Spatial queries for the ledger (`locate` with a point or buffer, `sources` with 
 ### Requirements
 
 - Python 3.10+
-- `openswmm >= 6.0.0a4` (the OpenSWMM engine Python bindings), built with `openswmm.engine.catalog` and GeoPackage support
+- `openswmm >= 6.0.0a4.dev5` (the OpenSWMM engine Python bindings), built with `openswmm.engine.catalog` and GeoPackage support
 - `fastmcp >= 3.2, < 4`
 - `pydantic >= 2.0`
 - `numpy >= 1.21`

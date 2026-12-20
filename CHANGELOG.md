@@ -22,7 +22,7 @@ version is now `0.2.0.dev0`.
 - **The SWMM 5 (legacy) backend.** Every session runs the handle-based
   OpenSWMM 6 engine. `save(profile="SWMM5")` still writes a SWMM 5 compatible
   `.inp`.
-- The `engine` optional extra: `openswmm>=6.0.0a4` is now a required
+- The `engine` optional extra: `openswmm>=6.0.0a4.dev5` is now a required
   dependency, and the server needs an engine catalog of revision 2 or later
   (`openswmm.engine.catalog`).
 - `openswmm_mcp.gym_support.config`, `.registry` and `.envs`: the environment
@@ -31,6 +31,9 @@ version is now `0.2.0.dev0`.
 
 ### Added
 
+- Development releases: a tag such as `v0.2.0.dev1` publishes that version to PyPI
+  without a version commit. Every tag must now fit the committed version
+  (`scripts/release_version.py`) and pass the whole test suite before it publishes.
 - **Scenarios, revisions and patches** (16 core tools). `open_model` opens a `.gpkg` project,
   and the new `scenario` tool keeps its history: commit, create, switch, compare, revert and
   tag, and write, check and apply `.swmmpatch` files. Commits and runs record the server's

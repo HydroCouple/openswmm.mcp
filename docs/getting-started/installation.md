@@ -101,7 +101,7 @@ Alternatively, if you installed with `uv` and want to use the `uvx` runner:
 ## Requirements
 
 - **Python**: 3.10 or later
-- **OpenSWMM Engine**: `openswmm>=6.0.0a4` (required compiled engine
+- **OpenSWMM Engine**: `openswmm>=6.0.0a4.dev5` (required compiled engine
   bindings, including `openswmm.engine.catalog` and GeoPackage support).
 
 ## Verifying the Installation

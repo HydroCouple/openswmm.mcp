@@ -68,6 +68,8 @@ SOLVER_DENY = frozenset(
         "advance_to",
         "set_lenient_open",
         "write_staged",
+        # The run tools decide which files a run writes.
+        "set_run_writers",
         # A second open under the session, and readers nobody would close.
         "open_metadata",
         "open_simulation_period",
