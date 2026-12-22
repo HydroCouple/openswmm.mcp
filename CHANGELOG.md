@@ -31,6 +31,15 @@ version is now `0.2.0.dev0`.
 
 ### Added
 
+- **Particle tracking over 2D results.** `call` reaches the engine's `particle_tracker` and
+  `particle_trace` targets. The tracker is a job the session keeps between calls: add
+  sources (a `ParticleSource` is passed as JSON, e.g. `{"kind": "POINT", "points": [[x, y]]}`)
+  and arrival targets, then `run` writes the trace file; it tracks the session's own 2D
+  output unless `results_path` names another file, and `close` discards it. The trace
+  reader opens the file the job wrote, or the one `path` names. Needs an engine with
+  `openswmm_particle_tracking.h`. The tracker's `settings` and `schedule` are fields and,
+  like the fields of every standalone target, are not yet reachable through `get`/`set`, so a
+  job runs with the engine's default numerics and release schedule.
 - Development releases: a tag such as `v0.2.0.dev1` publishes that version to PyPI
   without a version commit. Every tag must now fit the committed version
   (`scripts/release_version.py`) and pass the whole test suite before it publishes.

@@ -279,6 +279,19 @@ def coerce(value: Any, type_str: str, name: str = "", working_dir: Path | None =
             value = [value.get(k, 0.0) for k in ("shape", "g1", "g2", "g3", "g4")]
         shape, *geoms = [*value, 0.0, 0.0, 0.0, 0.0][:5]
         return (coerce(shape, "XSectShape"), *(float(g) for g in geoms))
+    if t == "ParticleSource" and isinstance(value, dict):
+        # A release source is passed whole: {"kind": "POINT", "points": [[x, y]], ...}.
+        from openswmm.engine import ParticleSource  # newer than the oldest engine accepted
+
+        unknown = set(value) - {f.name for f in dataclasses.fields(ParticleSource)}
+        if unknown:
+            raise ToolError(
+                f"[{ErrorCode.VALIDATION_ERROR}] Unknown field(s) {sorted(unknown)} for a "
+                "ParticleSource: kind, points, source_id, cell, weight."
+            )
+        return ParticleSource(
+            **(value | {"kind": coerce(value.get("kind", 0), "ParticleSourceKind")})
+        )
     for enum_name in _enum_names(t):
         if isinstance(value, str) and not value.lstrip("-").isdigit():
             cls = getattr(_enums, enum_name)

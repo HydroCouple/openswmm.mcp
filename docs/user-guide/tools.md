@@ -57,6 +57,12 @@ features still have explicit boundaries (see below).
   `{"method": "from_street", ...}`); `geopackage`, `hotstart` and `surface_output` take
   `path`; `output`, `trace` and `heat_snapshot` read the session's results or network;
   `builder` takes nothing. The session opens and closes these readers itself.
+- **Particle tracking** runs on saved 2D results. `particle_tracker` is a job the session
+  keeps between calls: add sources (`add_source` with
+  `{"source": {"kind": "POINT", "points": [[x, y]]}}`) and targets, then `run` writes a
+  trace file. It tracks the session's own 2D output unless `results_path` names another
+  results file, and `close` discards the job. `particle_trace` reads a trace file: the
+  one the job wrote, or the one `path` names.
 - **Enums** are passed and returned by name (`"JUNCTION"`, `"PERSIST"`).
 - **Units** follow each catalog member, including fixed SI/temperature units; `describe(..., session_id=...)` and every
   `get` response name them (`ft`, `CFS`, `ft3`, ...).
@@ -270,9 +276,10 @@ catalog and native modules refer to the same build.
   and `write_staged` require Python callables and are refused through `call`.
   Use `save` for normal serialization.
 - **Standalone targets need adapters.** The existing handlers cover `output`,
-  `surface_output`, `hotstart`, `geopackage`, `xsect`, `builder`, `trace` and
-  `heat_snapshot`. `split_frame` and `refinement_forest` live only in the Python process
-  that builds them and are refused. A test fails when the catalog gains another one.
+  `surface_output`, `hotstart`, `geopackage`, `xsect`, `builder`, `trace`,
+  `heat_snapshot`, `particle_tracker` and `particle_trace`. `split_frame` and
+  `refinement_forest` live only in the Python process that builds them and are refused.
+  A test fails when the catalog gains another one.
 - **Lifecycle and configuration remain native contracts.** Author transport,
   groundwater and surface-quality tables before starting the simulation.
   Optional 2D services require a build and model that support them. A successful

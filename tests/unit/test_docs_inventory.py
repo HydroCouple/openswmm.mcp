@@ -18,7 +18,7 @@ from openswmm_mcp.config import ServerSettings
 from openswmm_mcp.prompts.workflows import prompts_mcp
 from openswmm_mcp.skills import __file__ as skills_package
 from openswmm_mcp.tools import ledger, model, platform, scenario
-from openswmm_mcp.tools.access import _PROCESS_ONLY, _ROOT_CLASSES
+from openswmm_mcp.tools.access import _NEWER_ROOTS, _PROCESS_ONLY, _ROOT_CLASSES
 
 ROOT = Path(__file__).resolve().parents[2]
 README = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -86,7 +86,8 @@ def test_scenario_actions_that_leave_the_project_alone_come_first():
 def test_standalone_targets():
     text = TOOLS[TOOLS.index("**Standalone targets need adapters.**") :]
     named = set(re.findall(r"`(\w+)`", text[: text.index("- **Lifecycle")]))
-    assert named == set(_ROOT_CLASSES) | set(_PROCESS_ONLY)
+    # The docs name every adapter, also one whose target the installed engine lacks.
+    assert named == set(_ROOT_CLASSES) | set(_PROCESS_ONLY) | set(_NEWER_ROOTS)
 
 
 async def test_prompts_and_skills():

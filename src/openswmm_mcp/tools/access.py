@@ -33,6 +33,11 @@ from openswmm.engine import (
 from openswmm.engine import _dates as dates_functions
 from openswmm.engine import _datetime as datetime_functions
 
+try:  # particle tracking is newer than the oldest engine the server accepts
+    from openswmm.engine import ParticleTrace, ParticleTracker
+except ImportError:  # pragma: no cover - depends on the installed engine
+    ParticleTrace = ParticleTracker = None
+
 from openswmm_mcp import catalog as cat
 from openswmm_mcp.dependencies import get_session, get_session_manager
 from openswmm_mcp.errors import ErrorCode, ToolError
@@ -534,6 +539,9 @@ _ROOT_CLASSES = {
     "trace": FlowTracer,
     "heat_snapshot": HeatSnapshot,
 }
+#: Adapters for targets only a newer engine has: each joins _ROOT_CLASSES when its class exists.
+_NEWER_ROOTS = {"particle_tracker": ParticleTracker, "particle_trace": ParticleTrace}
+_ROOT_CLASSES.update({name: cls for name, cls in _NEWER_ROOTS.items() if cls is not None})
 # Roots that live only in the Python process that builds them.
 _PROCESS_ONLY = {
     "split_frame": "Native split frames require in-process Python ownership and cannot be "
@@ -546,25 +554,31 @@ _CACHED = {"output", "geopackage", "builder", "surface_output"}
 _US_FT_TO_M = 0.3048
 
 
-def _surface_reader(session: SimSession, file: Any, base: Path) -> Output2DReader:
-    """A cached reader of a 2D results file: *file*, or the session's own 2D output."""
+def _surface_results(session: SimSession, file: Any, base: Path, arg: str = "file") -> str:
+    """The path of a 2D results file: *file* (passed as args.*arg*), or the session's own
+    2D output."""
     if file is None:
         if session.state != "ENDED":
             raise ToolError(
                 f"[{ErrorCode.INVALID_STATE}] The session's 2D output is read after "
-                "run(until='end'); or pass args.file with a 2D results path."
+                f"run(until='end'); or pass args.{arg} with a 2D results path."
             )
         results = session.require_solver().open_results()
         try:
             if results.surface is None:
                 raise ToolError(
                     f"[{ErrorCode.NOT_SUPPORTED}] The model writes no 2D output "
-                    "([2D_OPTIONS] OUTPUT_FILE); pass args.file with a 2D results path."
+                    f"([2D_OPTIONS] OUTPUT_FILE); pass args.{arg} with a 2D results path."
                 )
             file = results.surface.reader.path
         finally:
             results.close()
-    path = str(cat.coerce(file, "PathLike", "path", base))
+    return str(cat.coerce(file, "PathLike", "path", base))
+
+
+def _surface_reader(session: SimSession, file: Any, base: Path) -> Output2DReader:
+    """A cached reader of a 2D results file: *file*, or the session's own 2D output."""
+    path = _surface_results(session, file, base)
     key = f"surface:{path}"
     if key not in session.readers:
         session.readers[key] = Output2DReader(path)
@@ -589,6 +603,39 @@ def _tracer(session: SimSession) -> FlowTracer:
         ]
         session.readers["trace"] = FlowTracer(nodes, links)
     return session.readers["trace"]
+
+
+def _particle_key(session: SimSession, results: Any, base: Path) -> str:
+    """Where the session keeps its tracking job over a 2D results file: *results*, or the
+    session's own 2D output."""
+    return f"particles:{_surface_results(session, results, base, 'results_path')}"
+
+
+def _particle_tracker(session: SimSession, results: Any, base: Path) -> ParticleTracker:
+    """The session's tracking job over a 2D results file. It keeps its sources, targets and
+    last run between calls, until its ``close`` or the session's."""
+    key = _particle_key(session, results, base)
+    if key not in session.readers:
+        session.readers[key] = ParticleTracker(key.removeprefix("particles:"))
+    return session.readers[key]
+
+
+def _particle_trace(session: SimSession, path: Any, base: Path) -> ParticleTrace:
+    """A particle trace file, opened for one call: *path*, or the file the session's tracking
+    job wrote (its newest job's, when it tracks several results files)."""
+    if path is None:
+        written = [
+            job.run_info.output_path
+            for job in session.readers.values()
+            if isinstance(job, ParticleTracker) and job.run_info is not None
+        ]
+        if not written:
+            raise ToolError(
+                f"[{ErrorCode.INVALID_STATE}] No tracking job of this session has written a "
+                "trace: call particle_tracker.run, or pass args.path with a trace file."
+            )
+        path = written[-1]
+    return ParticleTrace(str(cat.coerce(path, "PathLike", "path", base)))
 
 
 def _heat_snapshot(session: SimSession) -> HeatSnapshot:
@@ -664,7 +711,14 @@ def _standalone(
         if member["name"] == "close":
             return lambda: _ClosingHandle(session, target, make)
         return lambda: make(session)
+    if target == "particle_tracker":
+        results = args.pop("results_path", None)
+        if member["name"] == "close":
+            return lambda: _ClosingHandle(session, _particle_key(session, results, base))
+        return lambda: _particle_tracker(session, results, base)
     path = args.pop("path", None)
+    if target == "particle_trace":
+        return lambda: _particle_trace(session, path, base)
     if target == "output":
         return lambda: session.output_reader(
             str(cat.coerce(path, "PathLike", "path", base)) if path else None
@@ -687,7 +741,7 @@ def _standalone(
 class _ClosingHandle:
     """``close`` on a session-cached handle: closes it and forgets it."""
 
-    def __init__(self, session: SimSession, key: str, make: Callable[[SimSession], Any]):
+    def __init__(self, session: SimSession, key: str, make: Callable[..., Any] | None = None):
         self._session, self._key, self._make = session, key, make
 
     def close(self) -> None:
@@ -782,7 +836,7 @@ async def _dispatch(
                 session.edited(structure=effect == "structural")
             return _page(getattr(obj, member["name"])(*positional, **keywords), offset, limit)
         finally:
-            if name == "hotstart" and not member.get("static"):
+            if name in ("hotstart", "particle_trace") and not member.get("static"):
                 obj.close()
 
     return called | await session.call(_run, context=f"{target}.{method}")
@@ -825,8 +879,10 @@ async def call(
     ("output", "xsect", "geopackage", "hotstart" with their constructor args; "builder" for a
     model authored from scratch, then write it and open_model it; "surface_output" for 2D
     results, args.file defaulting to the session's; "trace" for flow tracing over the
-    session's network; "heat_snapshot") or a function module ("datetime"). args are
-    keyword arguments matching the catalog signature,
+    session's network; "heat_snapshot"; "particle_tracker" for a particle tracking job over
+    2D results, args.results_path defaulting to the session's; "particle_trace" for a trace
+    file, args.path defaulting to the one that job wrote) or a function module
+    ("datetime"). args are keyword arguments matching the catalog signature,
     e.g. call("s", "forcing", "node_lat_inflow", {"node": "J1", "value": 2.5, "persist": true}).
     """
     return await _dispatch(ctx, "call", session_id, target, method, args, offset, limit)

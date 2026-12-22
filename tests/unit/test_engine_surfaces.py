@@ -15,6 +15,10 @@ from __future__ import annotations
 
 import shutil
 
+import openswmm.engine
+import pytest
+from fastmcp.exceptions import ToolError
+
 DATA_2D = "twod_example.inp"
 
 
@@ -106,6 +110,36 @@ async def test_surface_output_defaults_to_the_session_file(tools, output_dir):
         args={"path": "/Mesh2_face_depth"},
     )
     assert shape["result"]
+
+
+@pytest.mark.skipif(
+    not hasattr(openswmm.engine, "ParticleTracker"), reason="this engine has no particle tracker"
+)
+async def test_particles_are_tracked_over_the_session_2d_output(tools, output_dir):
+    """The tracking job keeps its sources between calls, and the trace it writes reads back."""
+    session = await _open_2d(tools, output_dir, "two_particles")
+    await tools("run", session_id=session)
+
+    async def call(target, method, **args):
+        reply = await tools("call", session_id=session, target=target, method=method, args=args)
+        return reply["result"]
+
+    await call("particle_tracker", "add_source", source={"kind": "CELL", "cell": 0})
+    with pytest.raises(ToolError, match=r"VALIDATION_ERROR.*\['cells'\]"):
+        await call("particle_tracker", "add_source", source={"kind": "CELL", "cells": [0]})
+    ran = await call("particle_tracker", "run")
+    assert ran["particle_count"] > 0 and ran["balance"]["released"] > 0
+
+    # Without a path the trace is the one the session's job wrote.
+    balance = await call("particle_trace", "balance")
+    assert len(balance) == ran["output_frames"]
+    assert balance[-1][0] == pytest.approx(ran["balance"]["released"])
+    # Frame 0 is saved before the release, so it holds no particles.
+    assert await call("particle_trace", "frame_size", frame=0, path=ran["output_path"]) == 0
+
+    await call("particle_tracker", "close")
+    with pytest.raises(ToolError, match="ENGINE_ERROR"):  # a new job, with no sources yet
+        await call("particle_tracker", "run")
 
 
 async def test_2d_reports_on_a_meshed_model(tools, output_dir):
