@@ -39,6 +39,10 @@ version is now `0.2.0.dev0`.
   by one). `check_patch` and `apply_patch` take the `three_way` mode. On an engine whose
   history lacks one of these the action answers `NOT_SUPPORTED`. The arguments they add take
   the budget for every tool definition together from 40,000 to 42,000 characters.
+- **2D rainfall by region and in bulk** (HydroCouple/openswmm.engine#411).
+  `surface2d.rainfall_tags` reads and edits the `[2D_RAINFALL]` rows, and
+  `surface2d.force_rainfall_bulk` forces many cells in one call. The gym toolset lists
+  openswmm.gymnasium's `surface_rainfall` and `region_rainfall_factor` where it has them.
 - `call` runs `Solver.set_run_controller`, which names what drives a run.
 - **Particle tracking over 2D results.** `call` reaches the engine's `particle_tracker` and
   `particle_trace` targets. The tracker is a job the session keeps between calls: add

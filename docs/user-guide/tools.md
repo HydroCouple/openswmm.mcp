@@ -63,6 +63,13 @@ features still have explicit boundaries (see below).
   trace file. It tracks the session's own 2D output unless `results_path` names another
   results file, and `close` discards the job. `particle_trace` reads a trace file: the
   one the job wrote, or the one `path` names.
+- **2D rainfall.** `surface2d.rainfall_tags` holds the `[2D_RAINFALL]` rows that give the
+  cells of a region tag their own gage and factor: `inspect(target="surface2d.rainfall_tags",
+  method="items")` lists them, and `call(..., method="set_item", args={"key": "URBAN",
+  "value": {"gage": "RG1", "factor": 0.8}})` sets one before the run. To drive rain during a
+  run, `call(target="surface2d", method="force_rainfall_bulk", args={"values": [...],
+  "cells": [...], "persist": "PERSIST"})` takes rates in m/s for the listed cells, or for
+  every cell without `cells`.
 - **Enums** are passed and returned by name (`"JUNCTION"`, `"PERSIST"`).
 - **Units** follow each catalog member, including fixed SI/temperature units; `describe(..., session_id=...)` and every
   `get` response name them (`ft`, `CFS`, `ft3`, ...).

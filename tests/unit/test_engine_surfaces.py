@@ -18,6 +18,7 @@ import shutil
 import openswmm.engine
 import pytest
 from fastmcp.exceptions import ToolError
+from openswmm.engine import catalog as engine_catalog
 
 DATA_2D = "twod_example.inp"
 
@@ -148,3 +149,46 @@ async def test_2d_reports_on_a_meshed_model(tools, output_dir):
     for name in ("2d", "groundwater"):
         report = await tools("report", session_id=session, name=name)
         assert report["active"] and report["values"], name
+
+
+@pytest.mark.skipif(
+    "surface2d.rainfall_tags" not in engine_catalog.targets(),
+    reason="engine without 2D rainfall regions",
+)
+async def test_2d_rainfall_by_region_and_in_bulk(tools, output_dir):
+    """HydroCouple/openswmm.engine#411: [2D_RAINFALL] rows and the bulk rainfall setter."""
+    session = await _open_2d(tools, output_dir, "rain")
+    gage = (await tools("find", session_id=session, kind="gage"))["ids"][0]
+    regions = {"session_id": session, "target": "surface2d.rainfall_tags"}
+    row = await tools(
+        "call",
+        **regions,
+        method="set_item",
+        args={"key": "URBAN", "value": {"gage": gage, "factor": 0.8}},
+    )
+    assert row["result"] == {"gage": 0, "factor": 0.8}
+    listed = await tools("inspect", **regions, method="items")
+    assert listed["result"] == [["URBAN", {"gage": 0, "factor": 0.8}]]
+    await tools("save", session_id=session, path="regions.inp")
+    assert "[2D_RAINFALL]" in (output_dir / "regions.inp").read_text(encoding="utf-8")
+    # No cell carries the tag, which would stop the run.
+    await tools("call", **regions, method="delete_item", args={"key": "URBAN"})
+
+    await tools("run", session_id=session, max_steps=1)
+    rain = {"cells": [0, 2], "values": [1e-5, 2e-5], "persist": "PERSIST"}
+    await tools(
+        "call", session_id=session, target="surface2d", method="force_rainfall_bulk", args=rain
+    )
+    await tools("run", session_id=session, max_steps=3)
+    applied = await tools(
+        "inspect", session_id=session, target="surface2d", method="get_rainfall_bulk"
+    )
+    assert [applied["result"][i] for i in rain["cells"]] == pytest.approx(rain["values"])
+    with pytest.raises(ToolError):
+        await tools(
+            "call",
+            session_id=session,
+            target="surface2d",
+            method="force_rainfall_bulk",
+            args={"cells": [10**6], "values": [1e-5]},
+        )
