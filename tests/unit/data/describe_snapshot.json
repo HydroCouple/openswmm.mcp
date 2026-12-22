@@ -1,0 +1,3376 @@
+{
+ "catalog": {
+  "revision": 2,
+  "schema": 2
+ },
+ "enums": {
+  "AquiferParam": {
+   "BOTTOM_ELEV": 9,
+   "CONDUCTIVITY": 3,
+   "CONDUCT_SLOPE": 4,
+   "FIELD_CAPACITY": 2,
+   "LOWER_EVAP_DEPTH": 7,
+   "LOWER_LOSS_COEFF": 8,
+   "POROSITY": 0,
+   "TENSION_SLOPE": 5,
+   "UPPER_EVAP_FRAC": 6,
+   "UPPER_MOISTURE": 11,
+   "WATER_TABLE_ELEV": 10,
+   "WILTING_POINT": 1
+  },
+  "BackendSolver": {
+   "FV_NETWORK": 0,
+   "SURFACE_2D": 1
+  },
+  "BoundaryCode": {
+   "BULGE_TOO_LARGE": 7,
+   "MALFORMED_CURVE_ROW": 8,
+   "NON_FINITE": 4,
+   "NOT_MONOTONE": 6,
+   "OK": 0,
+   "PIECES_EXHAUSTED": 5,
+   "POOL_EXHAUSTED": 9,
+   "SELF_INTERSECTING": 2,
+   "TOO_FEW_POINTS": 1,
+   "ZERO_AREA": 3
+  },
+  "BuildupFunc": {
+   "EXP": 2,
+   "EXT": 4,
+   "NONE": 0,
+   "POW": 1,
+   "SAT": 3
+  },
+  "CellScope": {
+   "CELL": 2,
+   "GLOBAL": 0,
+   "TAG": 1
+  },
+  "ChannelGroundValue": {
+   "ATMOSPHERIC_ENERGY": 1,
+   "BED_TEMPERATURE": 0,
+   "INTERVAL_COUNT": 4,
+   "TO_SOIL_ENERGY": 2,
+   "WATER_INCREMENT": 3
+  },
+  "ConcentrationUnits": {
+   "COUNT_PER_L": 2,
+   "MG_PER_L": 0,
+   "UG_PER_L": 1
+  },
+  "DividerType": {
+   "CUTOFF": 0,
+   "OVERFLOW": 1,
+   "TABULAR": 2,
+   "WEIR": 3
+  },
+  "EngineState": {
+   "BUILDING": 8,
+   "CLOSED": 7,
+   "CREATED": 1,
+   "ENDED": 6,
+   "INITIALIZED": 3,
+   "NONE": 0,
+   "OPENED": 2,
+   "RUNNING": 5,
+   "STARTED": 4
+  },
+  "ErrorCode": {
+   "BADHANDLE": 7,
+   "BADINDEX": 8,
+   "BADPARAM": 9,
+   "BUFSIZE": 17,
+   "CANCELLED": 16,
+   "CRS": 13,
+   "DEPENDENCY": 15,
+   "GEOMETRY": 18,
+   "HOTSTART": 12,
+   "INPFILE": 2,
+   "INTERNAL": 99,
+   "IO": 11,
+   "LIFECYCLE": 6,
+   "NOMEM": 1,
+   "NUMERICAL": 14,
+   "OK": 0,
+   "OUTFILE": 4,
+   "PARSE": 5,
+   "PLUGIN": 10,
+   "RPTFILE": 3
+  },
+  "EvapPreviewStatus": {
+   "AVAILABLE": 0,
+   "ESTIMATED": 3,
+   "HELD": 1,
+   "MISSING": 2
+  },
+  "EvapType": {
+   "CONSTANT": 0,
+   "FILE": 4,
+   "MONTHLY": 1,
+   "TEMPERATURE": 3,
+   "TIMESERIES": 2
+  },
+  "FilePathRole": {
+   "CLIMATE_TEMP": 7,
+   "HOTSTART_SAVE": 8,
+   "HOTSTART_USE": 6,
+   "INFLOWS": 4,
+   "LID_REPORT": 13,
+   "MESH_2D": 11,
+   "OUTFLOWS": 5,
+   "OUTPUT_2D": 12,
+   "RAINFALL": 1,
+   "RAINGAGE_DATA": 9,
+   "RDII": 3,
+   "RUNOFF": 2,
+   "TIMESERIES_DATA": 10
+  },
+  "FlowUnits": {
+   "CFS": 0,
+   "CMS": 3,
+   "GPM": 1,
+   "LPS": 4,
+   "MGD": 2,
+   "MLD": 5
+  },
+  "ForcingMode": {
+   "ADD": 2,
+   "REPLACE": 1
+  },
+  "ForcingPersist": {
+   "PERSIST": 1,
+   "RESET": 0
+  },
+  "ForcingTarget": {
+   "CLIMATE": 4,
+   "GAGE": 3,
+   "LINK": 1,
+   "NODE": 0,
+   "SUBCATCH": 2
+  },
+  "ForcingType": {
+   "CLIMATE_EVAP": 11,
+   "CLIMATE_TEMPERATURE": 8,
+   "CLIMATE_WIND": 9,
+   "ELEM_AIR_TEMPERATURE": 13,
+   "ELEM_HUMIDITY": 14,
+   "ELEM_SHORTWAVE": 16,
+   "ELEM_WIND_SPEED": 15,
+   "GAGE_RAINFALL": 7,
+   "LINK_FLOW": 3,
+   "LINK_QUALITY": 12,
+   "LINK_SEEPAGE": 17,
+   "LINK_SETTING": 4,
+   "NODE_HEAD_BOUNDARY": 1,
+   "NODE_LAT_INFLOW": 0,
+   "NODE_QUALITY": 2,
+   "SUBCATCH_EVAP": 6,
+   "SUBCATCH_RAINFALL": 5,
+   "SUBCATCH_SNOWFALL": 10
+  },
+  "GageDataSource": {
+   "FILE": 1,
+   "TIMESERIES": 0
+  },
+  "GageRainType": {
+   "CUMULATIVE": 2,
+   "INTENSITY": 0,
+   "VOLUME": 1
+  },
+  "GeomChangePolicy": {
+   "CONSERVE_DEPTH": 0,
+   "CONSERVE_VOLUME": 1
+  },
+  "GrateType": {
+   "CURVED_VANE": 3,
+   "GENERIC": 7,
+   "P_BAR_30": 2,
+   "P_BAR_50": 0,
+   "P_BAR_50x100": 1,
+   "RETICULINE": 6,
+   "TILT_BAR_30": 5,
+   "TILT_BAR_45": 4
+  },
+  "GroundHeatLayerValue": {
+   "BOTTOM": 1,
+   "CAPACITY": 4,
+   "CONDUCTIVITY": 6,
+   "ENERGY": 3,
+   "MOISTURE": 5,
+   "SATURATED_WATER": 7,
+   "TEMPERATURE": 2,
+   "TOP": 0
+  },
+  "GroundHeatValue": {
+   "ADVECTIVE_ENERGY": 4,
+   "CAPACITY": 1,
+   "CHANNEL_CONTACT": 14,
+   "DEEP_ENERGY": 7,
+   "ENERGY": 0,
+   "INITIAL_ENERGY": 3,
+   "LATENT_ENERGY": 8,
+   "LATERAL_ENERGY": 9,
+   "LID_CONTACT": 15,
+   "NORMALIZED_RESIDUAL": 12,
+   "PENDING_LATERAL": 13,
+   "RESIDUAL": 11,
+   "SOURCE_ENERGY": 5,
+   "SURFACE_ENERGY": 6,
+   "TEMPERATURE": 2,
+   "WATER_CONTACT_ENERGY": 10
+  },
+  "GroundwaterClosure": {
+   "AUTO": -1,
+   "CLOSED_FORM": 0,
+   "ENSLAVED": 1,
+   "SIGMA": 2
+  },
+  "GroundwaterLedger": {
+   "BOUNDARY_IN": 14,
+   "BOUNDARY_OUT": 15,
+   "CAPRISE": 5,
+   "DEEP": 2,
+   "DUNNE": 4,
+   "ET": 6,
+   "INFIL_IN": 7,
+   "INIT_STORAGE": 8,
+   "LATERAL": 1,
+   "LINK": 10,
+   "NODE": 3,
+   "RECHARGE": 0,
+   "REJECT": 13,
+   "SOURCE_IN": 11,
+   "SOURCE_OUT": 12,
+   "STORAGE": 9
+  },
+  "GroundwaterSoil": {
+   "BROOKS_COREY": 2,
+   "GARDNER": 1,
+   "RUSSO": 0,
+   "VAN_GENUCHTEN": 3
+  },
+  "GroundwaterSpeciesLedger": {
+   "AGE_GENERATED": 19,
+   "BOUNDARY_FLUX_IN": 17,
+   "BOUNDARY_FLUX_OUT": 18,
+   "BOUNDARY_IN": 15,
+   "BOUNDARY_OUT": 16,
+   "DEEP_OUT": 6,
+   "DUNNE_OUT": 9,
+   "ET_OUT": 10,
+   "INFIL_IN": 2,
+   "INIT": 0,
+   "LATERAL_NET": 5,
+   "LINK_IN": 4,
+   "LINK_OUT": 8,
+   "NODE_IN": 3,
+   "NODE_OUT": 7,
+   "REACTED": 11,
+   "RESIDUAL": 12,
+   "SOURCE_IN": 13,
+   "SOURCE_OUT": 14,
+   "STORAGE": 1
+  },
+  "GroundwaterTransportZone": {
+   "LAYER": 2,
+   "SAT": 0,
+   "UNSAT": 1
+  },
+  "GroundwaterVariable": {
+   "CLOSURE": 12,
+   "COMPLETED_TIME": 30,
+   "DT_CELL": 10,
+   "DUNNE": 8,
+   "DUNNE_CUM": 20,
+   "ET_PENDING": 21,
+   "ET_POTENTIAL": 27,
+   "ET_POTENTIAL_CUM": 22,
+   "ET_REFRESH": 29,
+   "ET_SOIL_CUM": 24,
+   "ET_STRESS": 28,
+   "ET_SURFACE": 26,
+   "ET_SURFACE_CUM": 23,
+   "ET_UNUSED_CUM": 25,
+   "HG": 0,
+   "HU": 1,
+   "INFIL_CAPACITY": 14,
+   "INFIL_PENDING": 17,
+   "INFIL_REFRESH": 16,
+   "INFIL_REMAINING": 15,
+   "PENDING_IN": 31,
+   "PENDING_OUT": 32,
+   "Q0": 3,
+   "QDEEP": 6,
+   "QET": 7,
+   "QLAT": 4,
+   "QLINK": 13,
+   "QNODE": 5,
+   "QPLUS": 9,
+   "QX": 33,
+   "QY": 34,
+   "REJECT": 18,
+   "REJECT_CUM": 19,
+   "TABLE_EL": 2,
+   "TIER": 11
+  },
+  "GroundwaterZone": {
+   "SAT": 0,
+   "UNSAT": 1
+  },
+  "GwfType": {
+   "DEEP": 1,
+   "LATERAL": 0
+  },
+  "Heat2DValue": {
+   "ACCEPTED_EVAPORATION": 11,
+   "ATMOSPHERIC_ENERGY": 4,
+   "BED_CAPACITY": 3,
+   "BED_ENERGY": 2,
+   "BED_TEMPERATURE": 1,
+   "DEEP_ENERGY": 8,
+   "LATENT_ENERGY": 7,
+   "RADIATIVE_ENERGY": 5,
+   "SENSIBLE_ENERGY": 6,
+   "THERMAL_RESIDUAL": 12,
+   "WATER_TEMPERATURE": 0,
+   "WATER_THERMAL_INCREMENT": 10,
+   "WATER_TO_BED_ENERGY": 9
+  },
+  "HeatAttr": {
+   "ALBEDO": 0,
+   "BED_THICKNESS": 8,
+   "EMISS_LANDCOVER": 4,
+   "EMISS_WATER": 3,
+   "GROUND_DEPTH": 9,
+   "GROUND_SOURCE": 15,
+   "GROUND_TEMPERATURE": 10,
+   "HYPORHEIC_VELOCITY": 11,
+   "LANDCOVER_TEMPERATURE": 5,
+   "MESH_POROSITY": 14,
+   "SEDIMENT_DENSITY": 12,
+   "SEDIMENT_SPECIFIC_HEAT": 13,
+   "SHADE_FACTOR": 1,
+   "SKY_VIEW": 2,
+   "SOLUTE_DIFFUSIVITY": 7,
+   "THERMAL_DIFFUSIVITY": 6
+  },
+  "HeatCloudParam": {
+   "FRACTION": 0,
+   "LW_CLOUD_K": 3,
+   "SW_ATTEN_K": 1,
+   "SW_ATTEN_N": 2
+  },
+  "HeatElemKind": {
+   "LINK": 1,
+   "NODE": 0
+  },
+  "HeatFluxModule": {
+   "LAYER_CONDUCTION": 2,
+   "RADIATIVE_EXCHANGE": 1,
+   "SEDIMENT_EXCHANGE": 3,
+   "SURFACE_EXCHANGE": 0
+  },
+  "HeatOverrideScope": {
+   "CELL2D": 6,
+   "LINK": 3,
+   "MESH_TAG": 7,
+   "NODE": 2,
+   "TAG": 1
+  },
+  "HeatRadiativeParam": {
+   "ALBEDO": 1,
+   "ATM_EMISS_COEFF": 6,
+   "EMISS_LANDCOVER": 5,
+   "EMISS_WATER": 4,
+   "LANDCOVER_TEMPERATURE": 8,
+   "LW_REFLECTION": 7,
+   "SHADE_FACTOR": 2,
+   "SHORTWAVE": 0,
+   "SKY_VIEW": 3
+  },
+  "HeatSedimentParam": {
+   "BED_THICKNESS": 2,
+   "DENSITY": 6,
+   "GROUND_DEPTH": 3,
+   "GROUND_SOURCE": 10,
+   "GROUND_TEMPERATURE": 4,
+   "HYPORHEIC_VELOCITY": 5,
+   "INITIAL_TEMPERATURE": 8,
+   "MESH_POROSITY": 9,
+   "SOLUTE_DIFFUSIVITY": 1,
+   "SPECIFIC_HEAT": 7,
+   "THERMAL_DIFFUSIVITY": 0
+  },
+  "HeatShortwaveMode": {
+   "COMPUTED": 2,
+   "CONSTANT": 0,
+   "TIMESERIES": 1
+  },
+  "HeatSolarParam": {
+   "ELEVATION": 3,
+   "GROUND_ALBEDO": 8,
+   "LATITUDE": 0,
+   "LONGITUDE": 1,
+   "OZONE": 7,
+   "PRECIP_WATER": 6,
+   "TIMEZONE": 2,
+   "TURBIDITY_380": 4,
+   "TURBIDITY_500": 5
+  },
+  "HeatSourceKind": {
+   "DWF": 1,
+   "EXTERNAL_INFLOW": 4,
+   "GW": 2,
+   "IFACE": 5,
+   "INITIAL_STATE": 6,
+   "RAINFALL": 0,
+   "RDII": 3
+  },
+  "HumidityType": {
+   "CONSTANT": 0,
+   "MONTHLY": 1,
+   "TIMESERIES": 2
+  },
+  "HumidityVar": {
+   "DEWPOINT": 1,
+   "RELATIVE": 0
+  },
+  "InfilModel": {
+   "CURVE_NUMBER": 4,
+   "GREEN_AMPT": 2,
+   "HORTON": 0,
+   "MOD_GREEN_AMPT": 3,
+   "MOD_HORTON": 1
+  },
+  "InletCurveKind": {
+   "DIVERSION": 1,
+   "NONE": 0,
+   "RATING": 2
+  },
+  "InletHostKind": {
+   "LINK": 0,
+   "NODE": 1
+  },
+  "InletPlacement": {
+   "AUTOMATIC": 0,
+   "ON_GRADE": 1,
+   "ON_SAG": 2
+  },
+  "InletType": {
+   "COMBO": 2,
+   "CURB": 1,
+   "CUSTOM": 6,
+   "DROP_CURB": 5,
+   "DROP_GRATE": 4,
+   "GRATE": 0,
+   "SLOTTED": 3
+  },
+  "InpProfile": {
+   "FULL": 0,
+   "SWMM5": 1,
+   "SWMM5_STOCK": 2
+  },
+  "LidExtraField": {
+   "DRAIN_CLOSE": 6,
+   "DRAIN_DELAY": 4,
+   "DRAIN_OPEN": 5,
+   "SOIL_SUCTION": 2,
+   "STORAGE_CLOGGING": 3,
+   "STORAGE_COVERED": 7,
+   "SURFACE_SIDE_SLOPE": 1,
+   "SURFACE_VEGETATION": 0
+  },
+  "LidType": {
+   "BIO_CELL": 0,
+   "GREEN_ROOF": 2,
+   "INFIL_TRENCH": 3,
+   "NODE": 8,
+   "PERM_PAVEMENT": 4,
+   "RAIN_BARREL": 5,
+   "RAIN_GARDEN": 1,
+   "ROOFTOP_DISCONN": 6,
+   "VEGETATIVE_SWALE": 7
+  },
+  "LinkType": {
+   "CONDUIT": 0,
+   "ORIFICE": 2,
+   "OUTLET": 4,
+   "PUMP": 1,
+   "WEIR": 3
+  },
+  "NodeCoupling2DType": {
+   "CURB": 3,
+   "GRATE": 2,
+   "MANHOLE": 1,
+   "NONE": 0,
+   "OPEN": 4,
+   "OUTFALL": 5
+  },
+  "NodeType": {
+   "DIVIDER": 3,
+   "JUNCTION": 0,
+   "OUTFALL": 1,
+   "STORAGE": 2
+  },
+  "ObjectType": {
+   "GAGE": 0,
+   "LANDUSE": 5,
+   "LID": 12,
+   "LINK": 3,
+   "NODE": 2,
+   "POLLUT": 4,
+   "RDII": 8,
+   "SHAPE": 11,
+   "SNOWMELT": 10,
+   "SUBCATCH": 1,
+   "TABLE": 7,
+   "TIMESER": 6,
+   "UNITHYD": 9
+  },
+  "OrificeType": {
+   "BOTTOM": 1,
+   "SIDE": 0
+  },
+  "OutLinkVar": {
+   "CAPACITY": 4,
+   "DEPTH": 1,
+   "FLOW": 0,
+   "POLLUT_BASE": 5,
+   "VELOCITY": 2,
+   "VOLUME": 3
+  },
+  "OutNodeVar": {
+   "DEPTH": 0,
+   "HEAD": 1,
+   "LATERAL_INFLOW": 3,
+   "OVERFLOW": 5,
+   "POLLUT_BASE": 6,
+   "TOTAL_INFLOW": 4,
+   "VOLUME": 2
+  },
+  "OutSubcatchVar": {
+   "EVAP": 2,
+   "GW_ELEV": 6,
+   "GW_FLOW": 5,
+   "INFIL": 3,
+   "POLLUT_BASE": 8,
+   "RAINFALL": 0,
+   "RUNOFF": 4,
+   "SNOW_ALBEDO": 65540,
+   "SNOW_BULK_TEMP": 65539,
+   "SNOW_COVER": 65541,
+   "SNOW_DEPTH": 1,
+   "SNOW_ENERGY": 65537,
+   "SNOW_INPUT": 65543,
+   "SNOW_MELT": 65542,
+   "SNOW_SUBLIMATION": 65544,
+   "SNOW_SURFACE_TEMP": 65538,
+   "SNOW_SWE": 65536,
+   "SNOW_TIME": 65545,
+   "SOIL_MOIST": 7
+  },
+  "OutSystemVar": {
+   "DW_INFLOW": 5,
+   "EVAP": 13,
+   "EXT_INFLOW": 8,
+   "FLOODING": 10,
+   "GW_INFLOW": 6,
+   "INFIL": 3,
+   "LAT_INFLOW": 9,
+   "OUTFLOW": 11,
+   "PET": 14,
+   "RAINFALL": 1,
+   "RDII_INFLOW": 7,
+   "RUNOFF": 4,
+   "SNOW_DEPTH": 2,
+   "STORAGE": 12,
+   "TEMPERATURE": 0,
+   "TOTAL_INFLOW": 9
+  },
+  "OutfallType": {
+   "FIXED": 2,
+   "FREE": 0,
+   "NORMAL": 1,
+   "TIDAL": 3,
+   "TIMESERIES": 4
+  },
+  "OutletRatingType": {
+   "FUNCTIONAL_DEPTH": 1,
+   "FUNCTIONAL_HEAD": 0,
+   "TABULAR_DEPTH": 3,
+   "TABULAR_HEAD": 2
+  },
+  "PatternType": {
+   "DAILY": 1,
+   "HOURLY": 2,
+   "MONTHLY": 0,
+   "WEEKEND": 3
+  },
+  "ReactionExprForm": {
+   "EQUIL": 2,
+   "FORMULA": 3,
+   "NONE": 0,
+   "RATE": 1
+  },
+  "ReactionScope": {
+   "PIPE": 1,
+   "SUBCATCHMENT": 4,
+   "SUBSURFACE": 3,
+   "TANK": 2,
+   "TERM": 0
+  },
+  "RefType": {
+   "AQUIFER": 16,
+   "CONTROL_RULE": 21,
+   "DWF_INFLOW": 8,
+   "EXT_INFLOW": 7,
+   "GAGE": 3,
+   "HYDROGRAPH": 13,
+   "INLET_DESIGN": 19,
+   "INLET_USAGE": 6,
+   "LANDUSE": 20,
+   "LID_CONTROL": 17,
+   "LID_USAGE": 11,
+   "LINK": 1,
+   "NODE": 0,
+   "PATTERN": 15,
+   "POLLUTANT": 14,
+   "RDII_ASSIGN": 9,
+   "SNOWPACK": 12,
+   "STREET": 18,
+   "SUBCATCH": 2,
+   "TABLE": 4,
+   "TRANSECT": 5,
+   "TREATMENT": 10
+  },
+  "RouteModel": {
+   "DYNWAVE": 2,
+   "FV": 3,
+   "KINWAVE": 1,
+   "STEADY": 0
+  },
+  "RoutingTotal": {
+   "COUPLING_OUT": 12,
+   "DRY_WEATHER": 0,
+   "EVAP_LOSS": 7,
+   "EXTERNAL": 4,
+   "FINAL_STORAGE": 10,
+   "FLOODING": 5,
+   "FORCING_INFLOW": 11,
+   "GW_INFLOW": 2,
+   "INIT_STORAGE": 9,
+   "LINK_GW_INFLOW": 13,
+   "OUTFLOW": 6,
+   "RDII": 3,
+   "SEEP_LOSS": 8,
+   "WET_WEATHER": 1
+  },
+  "RunoffTotal": {
+   "EVAP": 1,
+   "FINALSNOW": 8,
+   "FINALSTORE": 6,
+   "INFIL": 2,
+   "INITSNOW": 7,
+   "INITSTORE": 5,
+   "RAINFALL": 0,
+   "RUNOFF": 3,
+   "SNOWREMOV": 4
+  },
+  "SeriesQuantity": {
+   "EVAPORATION": 5,
+   "FLOW": 3,
+   "FLOW_PER_LENGTH": 7,
+   "LENGTH": 4,
+   "MIXED": -1,
+   "NO_PROJECT_UNIT": 0,
+   "RAINFALL": 1,
+   "RAIN_DEPTH": 2,
+   "TEMPERATURE": 6,
+   "UNUSED": -2
+  },
+  "SplitPhase": {
+   "ADVANCE": 2,
+   "CONDUCTANCE": 1,
+   "FINISH": 3,
+   "LID_ACCEPT": 7,
+   "LID_TRIAL": 6,
+   "MATERIAL_REPORT": 8,
+   "OUTFALL_PREPARE": 4,
+   "SOURCE_PREPARE": 5
+  },
+  "SplitRole": {
+   "NETWORK": 1,
+   "SURFACE": 2
+  },
+  "StorageShape": {
+   "CONICAL": 3,
+   "CYLINDRICAL": 2,
+   "FUNCTIONAL": 1,
+   "PARABOLOID": 4,
+   "PYRAMIDAL": 5,
+   "TABULAR": 0
+  },
+  "SummaryObject": {
+   "LINK": 1,
+   "NODE": 0,
+   "SUBCATCHMENT": 2,
+   "SYSTEM": -1
+  },
+  "SummaryTable": {
+   "CONDUIT_SURCHARGE": 8,
+   "FLOW_CLASSIFICATION": 7,
+   "LID_PERFORMANCE": 10,
+   "LINK_FLOW": 6,
+   "NODE_DEPTH": 0,
+   "NODE_FLOODING": 3,
+   "NODE_INFLOW": 1,
+   "NODE_SURCHARGE": 2,
+   "OUTFALL_LOADING": 5,
+   "PUMPING": 9,
+   "STORAGE_VOLUME": 4
+  },
+  "SurfaceBoundaryType": {
+   "NORMAL_FLOW": 1,
+   "RATING_CURVE": 4,
+   "SPECIFIED_FLOW": 3,
+   "SPECIFIED_STAGE": 2,
+   "WALL": 0
+  },
+  "SurfaceForcingMode": {
+   "ADD": 2,
+   "NONE": 0,
+   "OVERRIDE": 1
+  },
+  "SurfaceInfilDest": {
+   "AQUIFER_2D": 2,
+   "LOST": 0,
+   "SUBCATCH_AQUIFER": 1
+  },
+  "SurfaceInfilMethod": {
+   "CONSTANT": 5,
+   "CURVE_NUMBER": 4,
+   "GREEN_AMPT": 2,
+   "HORTON": 0,
+   "MOD_GREEN_AMPT": 3,
+   "MOD_HORTON": 1
+  },
+  "TableType": {
+   "CURVE_CONTROL": 5,
+   "CURVE_DIVERSION": 2,
+   "CURVE_PUMP1": 7,
+   "CURVE_PUMP2": 8,
+   "CURVE_PUMP3": 9,
+   "CURVE_PUMP4": 10,
+   "CURVE_PUMP5": 11,
+   "CURVE_RATING": 3,
+   "CURVE_SHAPE": 4,
+   "CURVE_STORAGE": 1,
+   "CURVE_TIDAL": 6,
+   "CURVE_WEIR": 12,
+   "CURVE_XPOLYGON": 13,
+   "TIMESERIES": 0
+  },
+  "TempSource": {
+   "FILE": 2,
+   "NONE": 0,
+   "TIMESERIES": 1
+  },
+  "ThroatType": {
+   "HORIZONTAL": 0,
+   "INCLINED": 1,
+   "VERTICAL": 2
+  },
+  "TraceDirection": {
+   "DOWNSTREAM": 0,
+   "UPSTREAM": 1
+  },
+  "TraceFlags": {
+   "APPROXIMATE": 64,
+   "NO_DIRECTION": 2,
+   "PARTIAL_TIME": 16,
+   "REVERSAL": 4,
+   "TRAPPED": 32,
+   "UNKNOWN_TIME": 8,
+   "UNREACHABLE": 1
+  },
+  "TraceNodeFlags": {
+   "EXTERNAL_EXCHANGE": 2,
+   "PONDING": 1,
+   "ROUTED_OUTFALL": 4,
+   "UNKNOWN_LOSSES": 8
+  },
+  "TraceStatus": {
+   "CANCELLED": -4,
+   "INVALID": -1,
+   "IO": -2,
+   "MISMATCH": -3,
+   "NO_HDF5": -6,
+   "OK": 0,
+   "SOLVER": -5
+  },
+  "TraceTerminal": {
+   "CIRCULATION": 5,
+   "LOSS": 1,
+   "OUTFALL": 0,
+   "RETAINED": 3,
+   "SOURCE": 2,
+   "UNRESOLVED": 4
+  },
+  "TransportClass": {
+   "AGE": 2,
+   "MSX": 1,
+   "POLLUTANTS": 0,
+   "TEMPERATURE": 3
+  },
+  "TransportDispersionMode": {
+   "FISCHER": 1,
+   "OFF": 0,
+   "VALUE": 2
+  },
+  "TransportDomain": {
+   "GROUNDWATER": 1,
+   "NETWORK_1D": 2,
+   "RUNOFF": 0,
+   "SURFACE_2D": 3
+  },
+  "TransportState": {
+   "DISABLED_BY_USER": 1,
+   "ENABLED": 0,
+   "UNAVAILABLE": 2
+  },
+  "UnitSystem": {
+   "UNITS_SI": 1,
+   "UNITS_US": 0
+  },
+  "UnitsChangeDetailKind": {
+   "REVIEW": 2,
+   "RULE": 1,
+   "SECTION": 0
+  },
+  "UnitsChangeMode": {
+   "CONVERT_VALUES": 1,
+   "KEEP_VALUES": 0
+  },
+  "UserFlagType": {
+   "BOOLEAN": 0,
+   "INTEGER": 1,
+   "REAL": 2,
+   "STRING": 3
+  },
+  "WarnCode": {
+   "DEPRECATED_KW": 4,
+   "HOTSTART_MISSING": 1,
+   "NONE": 0,
+   "NUMERICAL": 6,
+   "PLUGIN_INIT": 5,
+   "STABILITY_LIMIT": 7,
+   "UNKNOWN_OPTION": 3,
+   "UNKNOWN_SECTION": 2
+  },
+  "WashoffFunc": {
+   "EMC": 3,
+   "EXP": 1,
+   "NONE": 0,
+   "RC": 2
+  },
+  "WaterAgeSource": {
+   "DWF": 1,
+   "EXTERNAL_INFLOW": 4,
+   "GW": 2,
+   "IFACE": 5,
+   "INITIAL_STATE": 6,
+   "RAINFALL": 0,
+   "RDII": 3
+  },
+  "WeirType": {
+   "ROADWAY": 4,
+   "SIDEFLOW": 1,
+   "TRANSVERSE": 0,
+   "TRAPEZOIDAL": 3,
+   "VNOTCH": 2
+  },
+  "WindType": {
+   "FILE": 1,
+   "MONTHLY": 0
+  },
+  "XSectShape": {
+   "ARCH": 20,
+   "BASKETHANDLE": 14,
+   "CATENARY": 12,
+   "CIRCULAR": 0,
+   "CUSTOM": 22,
+   "DUMMY": 25,
+   "EGGSHAPED": 9,
+   "FILLED_CIRCULAR": 1,
+   "FORCE_MAIN": 23,
+   "GOTHIC": 11,
+   "HORIZ_ELLIPSE": 18,
+   "HORSESHOE": 10,
+   "IRREGULAR": 21,
+   "MODBASKETHANDLE": 8,
+   "PARABOLIC": 6,
+   "POLYGON": 26,
+   "POWER": 7,
+   "RECT_CLOSED": 2,
+   "RECT_OPEN": 3,
+   "RECT_ROUND": 17,
+   "RECT_TRIANG": 16,
+   "SEMICIRCULAR": 15,
+   "SEMIELLIPTICAL": 13,
+   "STREET_XSECT": 24,
+   "TRAPEZOIDAL": 4,
+   "TRIANGULAR": 5,
+   "VERT_ELLIPSE": 19
+  }
+ },
+ "overview": {
+  "element_kinds": {
+   "coefficient": {
+    "collection": "reactions.coefficients"
+   },
+   "gage": {
+    "collection": "gages"
+   },
+   "landuse": {
+    "collection": "quality.landuses"
+   },
+   "link": {
+    "collection": "links"
+   },
+   "node": {
+    "collection": "nodes"
+   },
+   "pattern": {
+    "collection": "patterns"
+   },
+   "pollutant": {
+    "collection": "pollutants"
+   },
+   "species": {
+    "collection": "reactions.species"
+   },
+   "subcatchment": {
+    "collection": "subcatchments"
+   },
+   "table": {
+    "collection": "tables"
+   },
+   "term": {
+    "collection": "reactions.terms"
+   }
+  },
+  "functions": [
+   "dates",
+   "datetime"
+  ],
+  "services": [
+   "aquifers",
+   "checkpoints",
+   "climate",
+   "controls",
+   "coupling",
+   "editor",
+   "events",
+   "forcing",
+   "gages",
+   "groundwater2d",
+   "heat",
+   "inflows",
+   "infrastructure",
+   "initial_quality",
+   "links",
+   "mass_balance",
+   "material_split",
+   "nodes",
+   "options",
+   "passive_exchange",
+   "patterns",
+   "pollutants",
+   "process_components",
+   "quality",
+   "reactions",
+   "restart",
+   "save_schedule",
+   "snow",
+   "snowpacks",
+   "solver",
+   "spatial",
+   "split",
+   "statistics",
+   "subcatchments",
+   "surface2d",
+   "tables",
+   "transport",
+   "userflags",
+   "water_age"
+  ],
+  "standalone": {
+   "builder": [],
+   "geopackage": [
+    "path"
+   ],
+   "heat_snapshot": [
+    "solver"
+   ],
+   "hotstart": [
+    "path"
+   ],
+   "output": [
+    "path"
+   ],
+   "refinement_forest": [
+    "x",
+    "y",
+    "z",
+    "triangles"
+   ],
+   "split_frame": [
+    "solver"
+   ],
+   "surface_output": [
+    "path"
+   ],
+   "trace": [
+    "nodes",
+    "links",
+    "options"
+   ],
+   "xsect": [
+    "shape",
+    "geom1",
+    "geom2",
+    "geom3",
+    "geom4",
+    "units"
+   ]
+  }
+ },
+ "targets": {
+  "aquifers": {
+   "fields": [],
+   "methods": [
+    "add(obj_id: str) -> int via call",
+    "get_evap_pattern(aquifer: Union[int, str]) -> str via inspect",
+    "get_id(idx: int) -> str via inspect",
+    "get_index(obj_id: str) -> int via inspect",
+    "get_param(aquifer: Union[int, str], param: Union[AquiferParam, int]) -> float via inspect",
+    "items() -> list[tuple[int, Iterator[str]]] via inspect",
+    "rename(key: Union[int, str], new_id: str) -> None via call",
+    "set_evap_pattern(aquifer: Union[int, str], name: Optional[str]) -> None via call",
+    "set_param(aquifer: Union[int, str], param: Union[AquiferParam, int], value: float) -> None via call"
+   ]
+  },
+  "builder": {
+   "construct": {
+    "args": [],
+    "via": "new"
+   },
+   "fields": [
+    "end_datetime: datetime rw",
+    "report_start_datetime: datetime rw",
+    "start_datetime: datetime rw"
+   ],
+   "methods": [
+    "add_gage(gage_id: str) -> int via call",
+    "add_link(link_id: str, link_type: int) -> int via call",
+    "add_node(node_id: str, node_type: int) -> int via call",
+    "add_subcatch(sc_id: str) -> int via call",
+    "add_subcatchment(sc_id: str) -> int via call",
+    "add_title_line(line: str) -> None via call",
+    "clear_title() -> None via call",
+    "clear_userflag_value(obj_type: str, obj_name: str, flag_name: str) -> None via call",
+    "define_userflag(name: str, type: int, description: str = \u2026) -> None via call",
+    "files_get(key: str) -> str via inspect",
+    "files_set(key: str, value: str) -> None via call",
+    "finalize() -> None via call",
+    "get_crs() -> str via inspect",
+    "get_file_path(role: int, owner: str = \u2026) -> tuple[str, str] via inspect",
+    "get_option(key: str) -> str via inspect",
+    "get_option_ext(key: str) -> str via inspect",
+    "get_title_count() -> int via inspect",
+    "get_title_line(index: int) -> str via inspect",
+    "get_userflag_bool(name: str) -> bool via inspect",
+    "get_userflag_def(index: int) -> tuple[str, int, str] via inspect",
+    "get_userflag_int(name: str) -> int via inspect",
+    "get_userflag_real(name: str) -> float via inspect",
+    "get_userflag_value(obj_type: str, obj_name: str, flag_name: str) -> Optional[str] via inspect",
+    "plugin_get(idx: int) -> tuple[str, str] via inspect",
+    "plugin_remove(path_or_id: str) -> None via call",
+    "plugin_set(path_or_id: str, args: str = \u2026) -> None via call",
+    "plugins_count() -> int via inspect",
+    "pop_last_link(link_id: str) -> int via call",
+    "pop_last_node(node_id: str) -> int via call",
+    "set_file_path(role: int, new_path: str, owner: str = \u2026) -> None via call",
+    "set_link_length(idx: int, length: float) -> None via call",
+    "set_link_nodes(idx: int, from_node: int, to_node: int) -> None via call",
+    "set_link_roughness(idx: int, n: float) -> None via call",
+    "set_link_xsect(idx: int, shape: int, g1: float, g2: float = \u2026, g3: float = \u2026, g4: float = \u2026) -> None via call",
+    "set_node_invert(idx: int, elev: float) -> None via call",
+    "set_node_max_depth(idx: int, depth: float) -> None via call",
+    "set_option(key: str, value: str) -> None via call",
+    "set_option_ext(key: str, value: str) -> None via call",
+    "set_title(text: str) -> None via call",
+    "set_userflag_bool(name: str, value: bool) -> None via call",
+    "set_userflag_int(name: str, value: int) -> None via call",
+    "set_userflag_real(name: str, value: float) -> None via call",
+    "set_userflag_value(obj_type: str, obj_name: str, flag_name: str, value: str) -> None via call",
+    "to_solver() -> Solver via call",
+    "undefine_userflag(name: str) -> None via call",
+    "userflag_def_count() -> int via inspect",
+    "validate() -> None via inspect",
+    "write(path: str) -> None via call",
+    "write_with_plugin(path: str, output_plugin_id: str = \u2026) -> None via call"
+   ]
+  },
+  "checkpoints": {
+   "fields": [
+    "capabilities: int r",
+    "session_status: int r"
+   ],
+   "methods": [
+    "export_bundle(path: str | PathLike[str], new_folder: str | PathLike[str]) -> None via call",
+    "inspect(path: str | PathLike[str]) -> dict[str, Any] via call",
+    "restore(path: str | PathLike[str]) -> None via call",
+    "save(path: str | PathLike[str]) -> None via call",
+    "start_session(output: int = \u2026, source_history: str | PathLike[str] | None = \u2026, detailed_source_intervals: bool = \u2026, ownership_token: str | None = \u2026) -> None via call"
+   ]
+  },
+  "climate": {
+   "fields": [
+    "adc_impervious: List[float] rw",
+    "adc_pervious: List[float] rw",
+    "adjust_conductivity: List[float] rw",
+    "adjust_evaporation: List[float] rw",
+    "adjust_rainfall: List[float] rw",
+    "adjust_temperature: List[float] rw",
+    "ati_weight: float rw [fraction]",
+    "elevation: float rw [length]",
+    "evap_monthly: List[float] rw",
+    "evap_recovery: str rw",
+    "evap_timeseries: str rw",
+    "evap_type: int rw",
+    "humidity_monthly: List[float] rw",
+    "humidity_timeseries: str rw",
+    "humidity_type: int rw",
+    "humidity_variable: int rw",
+    "latitude: float rw [deg]",
+    "longitude_correction: float rw [min]",
+    "neg_melt_ratio: float rw [fraction]",
+    "pan_coeff: List[float] rw",
+    "snow_temp: float rw [temperature]",
+    "temp_file_start: float rw [DateTime (decimal days)]",
+    "temp_source: int rw",
+    "temp_timeseries: str rw",
+    "temp_units: int rw",
+    "wind_monthly: List[float] rw",
+    "wind_type: int rw"
+   ],
+   "methods": [
+    "preview_evaporation(start: datetime | float, end: datetime | float, interval_days: float, config: Mapping[str, Any] | None = \u2026) -> dict[str, Any] via inspect"
+   ]
+  },
+  "coefficient": {
+   "collection": "reactions.coefficients",
+   "fields": [
+    "index: int r",
+    "is_param: bool r",
+    "name: str r",
+    "value: float rw [units implied by the model's expressions]"
+   ],
+   "key": "Union[int, str]",
+   "methods": []
+  },
+  "controls": {
+   "fields": [],
+   "methods": [
+    "append(value: Any) -> None via call",
+    "clear() -> None via call",
+    "delete_item(key: int) -> None via call",
+    "find_references(object_name: str) -> list[int] via inspect",
+    "get_item(key: int) -> ControlRule via inspect",
+    "insert(idx: int, value: Any) -> None via call",
+    "items() -> list[tuple[int, ControlRule]] via inspect",
+    "remove_rule(idx: int) -> None via call",
+    "replace_program(blocks: Iterable[str | ControlRule], publish: bool = \u2026) -> None via call",
+    "set_item(key: int, value: ControlRule) -> None via call",
+    "set_link_setting(link: Union[int, str], setting: float) -> None via call",
+    "set_link_status(link: Union[int, str], closed: bool) -> None via call",
+    "validate_message(rule_text: str) -> Tuple[bool, str] via inspect"
+   ]
+  },
+  "coupling": {
+   "fields": [
+    "capabilities: dict[str, bool] r",
+    "groundwater: DomainSources r",
+    "provider_id: str r"
+   ],
+   "methods": [
+    "advance_to(seconds: float) -> timedelta via call",
+    "apply_frame(frame: CouplingFrame) -> None via call",
+    "for_provider(name: str) -> Coupling via inspect",
+    "set_sources(records: Iterable[RuntimeSource]) -> None via call"
+   ],
+   "subviews": {
+    "surface": [
+     "water_totals"
+    ]
+   }
+  },
+  "coupling.surface": {
+   "fields": [
+    "water_totals: dict[str, float] r"
+   ],
+   "methods": [
+    "boundary_flow(cell: int, edge: int) -> float via inspect",
+    "boundary_receipt(cell: int, edge: int) -> BoundaryReceipt via inspect",
+    "clear_boundary(cell: int, edge: int) -> None via call",
+    "clear_source(source_id: str = \u2026, cell: int | None = \u2026) -> None via call",
+    "infiltration_receipt(cell: int) -> BoundaryReceipt via inspect",
+    "set_boundaries(records: Iterable[RuntimeBoundary]) -> None via call",
+    "set_boundary(cell: int, edge: int, kind: int, value: float, concentrations: Mapping[str, float] | None = \u2026) -> None via call",
+    "set_forcings(records: Iterable[RuntimeForcing]) -> None via call",
+    "set_source(cells: Any, flow_m3_s: Any = \u2026, source_id: str = \u2026, concentrations: Mapping[str, Any] | None = \u2026, species_rates: Mapping[str, Any] | None = \u2026, heat_w: Any = \u2026, until_seconds: float | None = \u2026) -> None via call",
+    "source_receipt(source_id: str = \u2026, cell: int = \u2026) -> SourceReceipt via inspect",
+    "source_receipts(cells: Iterable[int], source_id: str = \u2026) -> list[SourceReceipt] via inspect",
+    "species_ledger(species: str) -> dict[str, float] via inspect"
+   ]
+  },
+  "editor": {
+   "fields": [
+    "end_datetime: datetime rw",
+    "gage_count: int r",
+    "link_count: int r",
+    "node_count: int r",
+    "report_start_datetime: datetime rw",
+    "start_datetime: datetime rw",
+    "subcatch_count: int r",
+    "table_count: int r"
+   ],
+   "methods": [
+    "analyze_aquifer_impact(id_or_idx: int | str) -> list[ImpactEntry] via call",
+    "analyze_gage_impact(id_or_idx: int | str) -> list[ImpactEntry] via call",
+    "analyze_hydrograph_impact(uh_name: str) -> list[ImpactEntry] via call",
+    "analyze_inlet_impact(id_or_idx: int | str) -> list[ImpactEntry] via call",
+    "analyze_landuse_impact(id_or_idx: int | str) -> list[ImpactEntry] via call",
+    "analyze_lid_impact(id_or_idx: int | str) -> list[ImpactEntry] via call",
+    "analyze_link_impact(id_or_idx: int | str) -> list[ImpactEntry] via call",
+    "analyze_node_impact(id_or_idx: int | str) -> list[ImpactEntry] via call",
+    "analyze_pattern_impact(id_or_idx: int | str) -> list[ImpactEntry] via call",
+    "analyze_pollutant_impact(id_or_idx: int | str) -> list[ImpactEntry] via call",
+    "analyze_snowpack_impact(id_or_idx: int | str) -> list[ImpactEntry] via call",
+    "analyze_street_impact(id_or_idx: int | str) -> list[ImpactEntry] via call",
+    "analyze_subcatch_impact(id_or_idx: int | str) -> list[ImpactEntry] via call",
+    "analyze_table_impact(id_or_idx: int | str) -> list[ImpactEntry] via call",
+    "analyze_transect_impact(idx: int) -> list[ImpactEntry] via call",
+    "change_flow_units(new_units: int, convert: bool = \u2026, dry_run: bool = \u2026) -> UnitsChange via call",
+    "convert_link(id_or_idx: int | str, new_type: int) -> ConversionResult via call",
+    "convert_node(id_or_idx: int | str, new_type: int) -> ConversionResult via call",
+    "convert_types(nodes: bool, target: int, indices: Iterable[int], apply: bool = \u2026, design: int = \u2026, capture: int = \u2026, placement: int = \u2026) -> list[TypeChange] via call",
+    "delete_aquifer(id_or_idx: int | str) -> list[ImpactEntry] via call",
+    "delete_gage(id_or_idx: int | str) -> list[ImpactEntry] via call",
+    "delete_gage_recorded(id_or_idx: int | str) -> tuple[list[ImpactEntry], DeleteRecord] via call",
+    "delete_gages(keys: Iterable[int | str]) -> list[ImpactEntry] via call",
+    "delete_gages_recorded(keys: Iterable[int | str]) -> tuple[list[ImpactEntry], DeleteRecord] via call",
+    "delete_hydrograph(uh_name: str) -> list[ImpactEntry] via call",
+    "delete_inlet(id_or_idx: int | str) -> list[ImpactEntry] via call",
+    "delete_landuse(id_or_idx: int | str) -> list[ImpactEntry] via call",
+    "delete_lid(id_or_idx: int | str) -> list[ImpactEntry] via call",
+    "delete_link(id_or_idx: int | str) -> list[ImpactEntry] via call",
+    "delete_link_recorded(id_or_idx: int | str) -> tuple[list[ImpactEntry], DeleteRecord] via call",
+    "delete_links(keys: Iterable[int | str]) -> list[ImpactEntry] via call",
+    "delete_links_recorded(keys: Iterable[int | str]) -> tuple[list[ImpactEntry], DeleteRecord] via call",
+    "delete_node(id_or_idx: int | str) -> list[ImpactEntry] via call",
+    "delete_node_recorded(id_or_idx: int | str) -> tuple[list[ImpactEntry], DeleteRecord] via call",
+    "delete_nodes(keys: Iterable[int | str]) -> list[ImpactEntry] via call",
+    "delete_nodes_recorded(keys: Iterable[int | str]) -> tuple[list[ImpactEntry], DeleteRecord] via call",
+    "delete_pattern(id_or_idx: int | str) -> list[ImpactEntry] via call",
+    "delete_pollutant(id_or_idx: int | str) -> list[ImpactEntry] via call",
+    "delete_snowpack(id_or_idx: int | str) -> list[ImpactEntry] via call",
+    "delete_street(id_or_idx: int | str) -> list[ImpactEntry] via call",
+    "delete_subcatch(id_or_idx: int | str) -> list[ImpactEntry] via call",
+    "delete_subcatch_recorded(id_or_idx: int | str) -> tuple[list[ImpactEntry], DeleteRecord] via call",
+    "delete_subcatchments(keys: Iterable[int | str]) -> list[ImpactEntry] via call",
+    "delete_subcatchments_recorded(keys: Iterable[int | str]) -> tuple[list[ImpactEntry], DeleteRecord] via call",
+    "delete_table(id_or_idx: int | str) -> list[ImpactEntry] via call",
+    "delete_transect(idx: int) -> list[ImpactEntry] via call",
+    "fuse_inlet_junction(id_or_idx: int | str) -> int via call",
+    "fuse_virtual_junction(id_or_idx: int | str) -> int via call",
+    "set_node_inlet(id_or_idx: int | str, make_inlet: bool = \u2026) -> None via call",
+    "set_node_virtual(id_or_idx: int | str, make_virtual: bool = \u2026) -> None via call",
+    "split_conduit(id_or_idx: int | str, t: float, new_node_name: str, new_link_name: str, make_virtual: bool = \u2026) -> tuple[int, int] via call",
+    "split_conduit_inlet(id_or_idx: int | str, t: float, new_node_name: str, new_link_name: str, inlet_id: str, capture_node: str) -> tuple[int, int] via call"
+   ]
+  },
+  "events": {
+   "fields": [],
+   "methods": [
+    "append(value: Any) -> None via call",
+    "clear() -> None via call",
+    "delete_item(key: int) -> None via call",
+    "get_item(key: int) -> Event via inspect",
+    "insert(idx: int, value: Any) -> None via call",
+    "items() -> list[tuple[int, Event]] via inspect",
+    "set_item(key: int, value: Event) -> None via call"
+   ]
+  },
+  "forcing": {
+   "fields": [],
+   "methods": [
+    "clear(target: ForcingTarget, key: Union[int, str]) -> None via call",
+    "clear_all() -> None via call",
+    "climate_dry_only(flag: bool) -> None via call",
+    "climate_evap(value: float, mode: ForcingMode = \u2026, persist: bool = \u2026) -> None via call",
+    "climate_evap_rate() -> float via inspect",
+    "climate_temperature(value: float, mode: ForcingMode = \u2026, persist: bool = \u2026) -> None via call",
+    "climate_wind(value: float, mode: ForcingMode = \u2026, persist: bool = \u2026) -> None via call",
+    "element_climate(kind: int, element: int | str, variable: int, value: float, mode: ForcingMode = \u2026, persist: bool = \u2026) -> None via call",
+    "element_climate_get(kind: int, element: int | str, variable: int) -> tuple[float, ForcingMode | None] via call",
+    "gage_rainfall(gage: Union[int, str], value: float, mode: ForcingMode = \u2026, persist: bool = \u2026) -> None via call",
+    "get_climate_dry_only() -> bool via inspect",
+    "get_climate_temperature() -> float via inspect",
+    "get_climate_wind_speed() -> float via inspect",
+    "link_flow(link: Union[int, str], value: float, mode: ForcingMode = \u2026, persist: bool = \u2026) -> None via call",
+    "link_quality(link: Union[int, str], pollutant: Union[int, str], value: float, mode: ForcingMode = \u2026, persist: bool = \u2026) -> None via call",
+    "link_seepage(link: int | str, value: float, mode: ForcingMode = \u2026, persist: bool = \u2026) -> None via call",
+    "link_setting(link: Union[int, str], value: float, mode: ForcingMode = \u2026, persist: bool = \u2026) -> None via call",
+    "node_age(node: int | str, value: float, mode: ForcingMode = \u2026, persist: bool = \u2026) -> None via call",
+    "node_head_boundary(node: Union[int, str], value: float, mode: ForcingMode = \u2026, persist: bool = \u2026) -> None via call",
+    "node_lat_inflow(node: Union[int, str], value: float, mode: ForcingMode = \u2026, persist: bool = \u2026) -> None via call",
+    "node_quality(node: Union[int, str], pollutant: Union[int, str], mass_rate: float, mode: ForcingMode = \u2026, persist: bool = \u2026) -> None via call",
+    "node_temperature(node: int | str, value: float, mode: ForcingMode = \u2026, persist: bool = \u2026) -> None via call",
+    "subcatchment_evap(sub: Union[int, str], value: float, mode: ForcingMode = \u2026, persist: bool = \u2026) -> None via call",
+    "subcatchment_rainfall(sub: Union[int, str], value: float, mode: ForcingMode = \u2026, persist: bool = \u2026) -> None via call",
+    "subcatchment_snowfall(sub: Union[int, str], value: float, mode: ForcingMode = \u2026, persist: bool = \u2026) -> None via call"
+   ]
+  },
+  "gage": {
+   "collection": "gages",
+   "fields": [
+    "data_source: GageDataSource rw",
+    "file_column: str rw",
+    "file_format: int rw",
+    "id: str r",
+    "index: int r",
+    "rain_interval: float rw [s]",
+    "rain_type: GageRainType rw",
+    "rain_units: int rw",
+    "rainfall: float rw [rain_rate]",
+    "rainfall_series: NDArray[Any] r",
+    "scale_factor: float rw [dimensionless]",
+    "snow_factor: float rw [dimensionless]",
+    "solver: Solver r",
+    "station_id: str rw",
+    "timeseries: str r"
+   ],
+   "key": "Union[int, str]",
+   "methods": [
+    "set_file(path: str, station_id: str, column: Optional[str] = \u2026) -> None via call",
+    "set_rain_interval(seconds: Union[float, timedelta]) -> None via call",
+    "set_timeseries(ts_id: str) -> None via call"
+   ]
+  },
+  "gages": {
+   "element": "gage",
+   "fields": [
+    "ids: NDArray[Any] r",
+    "rainfalls: NDArray[Any] r [rain_rate]"
+   ],
+   "methods": [
+    "add(gage_id: str) -> Gage via call",
+    "get_id(idx: int) -> str via inspect",
+    "get_index(gage_id: str) -> int via inspect",
+    "reload_rain_files() -> None via call",
+    "rename(key: Union[int, str], new_id: str) -> None via call"
+   ]
+  },
+  "geopackage": {
+   "construct": {
+    "args": [
+     "path"
+    ],
+    "via": "new"
+   },
+   "fields": [
+    "last_error: str r"
+   ],
+   "methods": [
+    "begin() -> None via call",
+    "close() -> None via call",
+    "commit() -> None via call",
+    "create_observed_series(name: str, variable: str, obj_type: str = \u2026, obj_id: str = \u2026, source: str = \u2026, units: str = \u2026) -> int via call",
+    "object_counts(sim_id: str) -> Dict[str, int] via call",
+    "observed_series_count() -> int via call",
+    "observed_value_count(series_id: int) -> int via call",
+    "query_double(sql: str) -> float via call",
+    "query_int(sql: str) -> int via call",
+    "read_observed_values(series_id: int) -> Tuple[List[str], npt.NDArray[np.float64]] via call",
+    "read_result_ts(sim_id: str, obj_type: str, obj_id: str, variable: str) -> Tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]] via call",
+    "read_summary(sim_id: str, obj_type: str, obj_id: str, variable: str) -> float via call",
+    "result_ts_count(sim_id: str, obj_type: str, obj_id: str, variable: str) -> int via call",
+    "rollback() -> None via call",
+    "simulation_count() -> int via call",
+    "simulation_ids() -> List[str] via call",
+    "topology_edge_count(sim_id: str) -> int via call",
+    "variable_count() -> int via call",
+    "write_observed_value(series_id: int, timestamp: str, value: float, flag: str = \u2026) -> None via call",
+    "write_observed_values(series_id: int, timestamps: List[str], values: npt.ArrayLike, flags: Optional[List[str]] = \u2026) -> None via call"
+   ]
+  },
+  "groundwater2d": {
+   "fields": [
+    "active: bool r",
+    "authored_boundaries: tuple[dict[str, Any], ...] r",
+    "clock_stats: dict[str, Any] r",
+    "continuity_error: float r [m3]",
+    "dimensions: tuple[int, int] r",
+    "execution_status: dict[str, Any] r",
+    "links: tuple[AquiferLink, ...] r",
+    "nodes: tuple[AquiferNode, ...] r",
+    "rows: tuple[AquiferRow, ...] r",
+    "sources: DomainSources r",
+    "species: tuple[str, ...] r",
+    "tier_histogram: NDArray[Any] r"
+   ],
+   "methods": [
+    "add_link(link: str, kc: float = \u2026, dc: float = \u2026, exchange: bool = \u2026) -> None via call",
+    "add_node(node: str, cell: int, kc: float, dc: float, area: float = \u2026) -> None via call",
+    "add_row(scope: CellScope, ks: float, zs: float, theta_s: float, theta_r: float, alpha: float, tag: str = \u2026, cell: int = \u2026) -> None via call",
+    "authored_boundary_receipt(index: int, species: int | None = \u2026) -> dict[str, float] via inspect",
+    "boundary_flow(cell: int, edge: int) -> float via inspect",
+    "boundary_receipt(cell: int, edge: int) -> SourceReceipt via inspect",
+    "cell(cell: int, variable: GroundwaterVariable) -> float via inspect",
+    "cells(variable: GroundwaterVariable) -> NDArray[np.float64] via inspect",
+    "clear_boundary(cell: int, edge: int) -> None via call",
+    "clear_source(source_id: str = \u2026, cell: int | None = \u2026) -> None via call",
+    "column(cell: int) -> NDArray[np.float64] via inspect",
+    "concentrations(zone: GroundwaterZone, species: int) -> NDArray[np.float64] via inspect",
+    "layer_quality(cell: int, layer: int, species: int) -> dict[str, float] via inspect",
+    "ledger(term: GroundwaterLedger) -> float via inspect",
+    "remove_authored_boundary(index: int) -> None via call",
+    "remove_link(index: int) -> None via call",
+    "remove_node(index: int) -> None via call",
+    "remove_row(index: int) -> None via call",
+    "replace_nodes(expected: Iterable[AquiferNode], replacement: Iterable[AquiferNode], bottoms: Iterable[tuple[int, int, int]] = \u2026, apply: bool = \u2026) -> None via call",
+    "row_property(index: int, key: str) -> float via inspect",
+    "set_authored_boundary(cell: int, edge: int, kind: str, value: float = \u2026, series: str = \u2026) -> None via call",
+    "set_flow_boundary(cell: int, edge: int, flow_m3_s: float, concentrations: Mapping[str, float] | None = \u2026) -> None via call",
+    "set_head_boundary(cell: int, edge: int, head_m: float, concentrations: Mapping[str, float] | None = \u2026) -> None via call",
+    "set_heat_source(cells: Any, heat_w: Any, source_id: str = \u2026, until_seconds: float | None = \u2026) -> None via call",
+    "set_node_exchange(index: int, enabled: bool) -> None via call",
+    "set_row_property(index: int, key: str, value: float) -> None via call",
+    "set_species_source(cells: Any, species_rates: Mapping[str, Any], source_id: str = \u2026, until_seconds: float | None = \u2026) -> None via call",
+    "set_water_source(cells: Any, flow_m3_s: Any) -> None via call",
+    "source_receipt(source_id: str = \u2026, cell: int = \u2026) -> SourceReceipt via inspect",
+    "species_ledger(species: int, term: GroundwaterSpeciesLedger) -> float via inspect"
+   ],
+   "subviews": {
+    "options": [],
+    "transport": [
+     "authored",
+     "boundaries",
+     "initial_quality",
+     "initial_quality_file",
+     "parameters",
+     "sorption",
+     "sources"
+    ]
+   }
+  },
+  "groundwater2d.options": {
+   "fields": [],
+   "methods": [
+    "delete_item(key: str) -> None via call",
+    "get_item(key: str) -> str via inspect",
+    "items() -> list[tuple[str, str]] via inspect",
+    "set_item(key: str, value: str) -> None via call",
+    "set_process_options(et: str, link: str, wilting: str | float = \u2026, authored: bool = \u2026) -> None via call"
+   ]
+  },
+  "groundwater2d.transport": {
+   "fields": [
+    "authored: bool r",
+    "boundaries: tuple[GroundwaterBoundary, ...] r",
+    "initial_quality: tuple[GroundwaterInitialQuality, ...] r",
+    "initial_quality_file: str rw",
+    "parameters: tuple[GroundwaterParameters, ...] r",
+    "sorption: tuple[GroundwaterSorption, ...] r",
+    "sources: tuple[GroundwaterSource, ...] r"
+   ],
+   "methods": [
+    "remove_boundary(index: int) -> None via call",
+    "remove_initial_quality(index: int) -> None via call",
+    "remove_parameters(index: int) -> None via call",
+    "remove_sorption(index: int) -> None via call",
+    "remove_source(index: int) -> None via call",
+    "remove_source_species(source_index: int, index: int) -> None via call",
+    "set_boundary(row: GroundwaterBoundary) -> None via call",
+    "set_initial_quality(row: GroundwaterInitialQuality) -> None via call",
+    "set_parameters(row: GroundwaterParameters) -> None via call",
+    "set_sorption(row: GroundwaterSorption) -> None via call",
+    "set_source(row: GroundwaterSource) -> None via call",
+    "set_source_scale(source_index: int, value: float) -> None via call",
+    "set_source_species(source_index: int, row: GroundwaterSourceTerm) -> None via call",
+    "set_source_xy(source_index: int, x: float, y: float) -> None via call",
+    "source_scale(source_index: int) -> float via inspect",
+    "source_species(source_index: int) -> tuple[GroundwaterSourceTerm, ...] via inspect",
+    "source_xy(source_index: int) -> tuple[float, float] | None via inspect"
+   ],
+   "subviews": {
+    "options": []
+   }
+  },
+  "groundwater2d.transport.options": {
+   "fields": [],
+   "methods": [
+    "delete_item(key: str) -> None via call",
+    "get_item(key: str) -> str via inspect",
+    "items() -> list[tuple[str, str]] via inspect",
+    "set_item(key: str, value: str) -> None via call"
+   ]
+  },
+  "heat": {
+   "fields": [
+    "authoring_flags: int r",
+    "current_shortwave: float r [W/m2]",
+    "dry_policy: int rw",
+    "enabled: bool r",
+    "lid_material: HeatLidMaterial r",
+    "mesh_status: dict[str, object] r",
+    "shortwave_mode: HeatShortwaveMode rw",
+    "shortwave_timeseries: str r",
+    "solar_sited: bool r"
+   ],
+   "methods": [
+    "channel_ground_contact(index: int) -> dict[str, Union[float, int]] via inspect",
+    "channel_ground_status() -> dict[str, object] via inspect",
+    "channel_ground_values(kind: Union[ChannelGroundValue, int], first_link: int, count: int) -> list[float] via inspect",
+    "edit_atomic(callback: Callable[[Solver], object]) -> object via call",
+    "effective_element(attr: Union[HeatAttr, int, str], scope: Union[HeatOverrideScope, int, str], name: str) -> HeatElementValue via inspect",
+    "ground_layers(cell: int, kind: Union[GroundHeatLayerValue, int], first_layer: int, count: int) -> list[float] via inspect",
+    "ground_status() -> dict[str, object] via inspect",
+    "ground_values(kind: Union[GroundHeatValue, int], first_cell: int, count: int) -> list[float] via inspect",
+    "mesh_values(kind: int, first_cell: int, count: int) -> list[float] via inspect",
+    "preview_channel_ground_map(link: int | str, first: int | None = \u2026, limit: int = \u2026, progress: Callable[[int, int], bool] | None = \u2026) -> dict[str, Any] via inspect",
+    "set_shortwave_timeseries(name: str) -> None via call",
+    "snapshot(complete: bool = \u2026) -> HeatSnapshot via call"
+   ],
+   "subviews": {
+    "cloud": [
+     "configured",
+     "current",
+     "timeseries"
+    ],
+    "element_overrides": [],
+    "modules": [],
+    "node_overrides": [],
+    "radiative": [],
+    "sediment": [
+     "ground_source_configured",
+     "ground_timeseries"
+    ],
+    "solar": [],
+    "sources": []
+   }
+  },
+  "heat.cloud": {
+   "fields": [
+    "configured: bool r",
+    "current: float r [fraction]",
+    "timeseries: str r"
+   ],
+   "methods": [
+    "clear() -> None via call",
+    "get_item(key: Union[HeatCloudParam, int, str]) -> float via inspect",
+    "items() -> list[tuple[Union[HeatCloudParam, int, str], float]] via inspect",
+    "set_item(key: Union[HeatCloudParam, int, str], value: float) -> None via call",
+    "set_timeseries(name: str) -> None via call"
+   ]
+  },
+  "heat.element_overrides": {
+   "fields": [],
+   "methods": [
+    "get_item(key: int) -> HeatElementOverride via inspect",
+    "items() -> list[tuple[int, HeatElementOverride]] via inspect",
+    "remove(row_index: int) -> None via call",
+    "set(attr: Union[HeatAttr, int, str], scope: Union[HeatOverrideScope, int, str], name: str, value: float) -> None via call"
+   ]
+  },
+  "heat.modules": {
+   "fields": [],
+   "methods": [
+    "get_item(key: Union[HeatFluxModule, int, str]) -> bool via inspect",
+    "items() -> list[tuple[Union[HeatFluxModule, int, str], bool]] via inspect",
+    "set_item(key: Union[HeatFluxModule, int, str], value: bool) -> None via call"
+   ]
+  },
+  "heat.node_overrides": {
+   "fields": [],
+   "methods": [
+    "get_item(key: int) -> HeatNodeOverride via inspect",
+    "items() -> list[tuple[int, HeatNodeOverride]] via inspect",
+    "remove(row_index: int) -> None via call",
+    "set(source: Union[WaterAgeSource, int, str], node: Union[int, str], temp_c: float) -> None via call"
+   ]
+  },
+  "heat.radiative": {
+   "fields": [],
+   "methods": [
+    "get_item(key: Union[HeatRadiativeParam, int, str]) -> float via inspect",
+    "items() -> list[tuple[Union[HeatRadiativeParam, int, str], float]] via inspect",
+    "set_item(key: Union[HeatRadiativeParam, int, str], value: float) -> None via call"
+   ]
+  },
+  "heat.sediment": {
+   "fields": [
+    "ground_source_configured: bool r",
+    "ground_timeseries: str rw"
+   ],
+   "methods": [
+    "clear(key: Union[HeatSedimentParam, int, str]) -> None via call",
+    "clear_ground_source() -> None via call",
+    "get_item(key: Union[HeatSedimentParam, int, str]) -> float via inspect",
+    "is_configured(key: Union[HeatSedimentParam, int, str]) -> bool via inspect",
+    "items() -> list[tuple[Union[HeatSedimentParam, int, str], float]] via inspect",
+    "set_item(key: Union[HeatSedimentParam, int, str], value: float) -> None via call"
+   ]
+  },
+  "heat.solar": {
+   "fields": [],
+   "methods": [
+    "clear() -> None via call",
+    "get_item(key: Union[HeatSolarParam, int, str]) -> float via inspect",
+    "items() -> list[tuple[Union[HeatSolarParam, int, str], float]] via inspect",
+    "set_item(key: Union[HeatSolarParam, int, str], value: float) -> None via call"
+   ]
+  },
+  "heat.sources": {
+   "fields": [],
+   "methods": [
+    "clear(source: Union[WaterAgeSource, int, str]) -> None via call",
+    "effective(source: Union[WaterAgeSource, int, str], node: Union[int, str]) -> float via inspect",
+    "get_item(key: Union[WaterAgeSource, int, str]) -> float via inspect",
+    "is_configured(source: Union[WaterAgeSource, int, str]) -> bool via inspect",
+    "items() -> list[tuple[Union[WaterAgeSource, int, str], float]] via inspect",
+    "set_item(key: Union[WaterAgeSource, int, str], value: float) -> None via call"
+   ]
+  },
+  "heat_snapshot": {
+   "construct": {
+    "args": [
+     "solver"
+    ],
+    "via": "new"
+   },
+   "fields": [],
+   "methods": [
+    "close() -> None via call",
+    "restore() -> None via call"
+   ]
+  },
+  "hotstart": {
+   "construct": {
+    "args": [
+     "path"
+    ],
+    "via": "open"
+   },
+   "fields": [
+    "contents: tuple[str, ...] r",
+    "crs: Optional[str] r",
+    "end_datetime: Optional[datetime] r",
+    "link_count: int r",
+    "node_count: int r",
+    "saved_at: Optional[datetime] r",
+    "sim_datetime: datetime r",
+    "species: List[str] r",
+    "start_datetime: datetime r",
+    "subcatchment_count: int r",
+    "version: int r",
+    "warnings: List[str] r"
+   ],
+   "methods": [
+    "apply(solver: Solver) -> None via call",
+    "close() -> None via call",
+    "link_records() -> List[HotStartLinkRecord] via call",
+    "node_records() -> List[HotStartNodeRecord] via call",
+    "open(path: Union[str, PathLike[str]]) -> HotStart via call",
+    "open_legacy(model: Solver, path: Union[str, PathLike[str]]) -> HotStart via call",
+    "save_from(solver: Solver, path: Union[str, PathLike[str]]) -> None via call",
+    "set_link_depth(link_id: str, depth: float) -> None via call",
+    "set_link_flow(link_id: str, flow: float) -> None via call",
+    "set_link_state(link_id: str, flow: float, depth: float) -> None via call",
+    "set_node_depth(node_id: str, depth: float) -> None via call",
+    "set_node_head(node_id: str, head: float) -> None via call",
+    "set_node_state(node_id: str, depth: float) -> None via call",
+    "set_subcatchment_runoff(sub_id: str, runoff: float) -> None via call",
+    "subcatchment_records() -> List[HotStartSubcatchmentRecord] via call"
+   ]
+  },
+  "inflows": {
+   "fields": [
+    "dwf_count: int r",
+    "external_count: int r",
+    "hydrograph_count: int r",
+    "hydrograph_gage_count: int r",
+    "hydrograph_group_count: int r",
+    "rdii_count: int r",
+    "rdii_decay_count: int r"
+   ],
+   "methods": [
+    "add_dwf(node: Union[int, str], constituent: str, avg_value: float = \u2026, monthly_pattern: str = \u2026, daily_pattern: str = \u2026, hourly_pattern: str = \u2026, weekend_pattern: str = \u2026) -> None via call",
+    "add_external(node: Union[int, str], constituent: str, ts_name: str = \u2026, type: str = \u2026, m_factor: float = \u2026, s_factor: float = \u2026, baseline: float = \u2026, pattern: str = \u2026) -> None via call",
+    "add_hydrograph(uh_name: str, month: int, response: int, r: float, t: float, k: float, dmax: float = \u2026, drecov: float = \u2026, dinit: float = \u2026) -> None via call",
+    "add_hydrograph_gage(uh_name: str, gage_name: str) -> None via call",
+    "add_rdii(node: Union[int, str], uh_name: str, area: float) -> None via call",
+    "add_rdii_decay(uh_name: str, response: int, k_dep: float, k_0: float, k_T: float, T_ref: float, theta_rec: float, T_freeze: float, snow_on: bool = \u2026, snow_T: float = \u2026, snow_ddf: float = \u2026) -> None via call",
+    "clear_hydrograph_group_months(uh_name: str) -> None via call",
+    "get_dwf(entry_idx: int) -> Tuple[int, str, float, str, str, str, str] via inspect",
+    "get_external(entry_idx: int) -> Tuple[int, str, str, str, float, float, float, str] via inspect",
+    "get_hydrograph(idx: int) -> HydrographEntry via inspect",
+    "get_hydrograph_gage(idx: int) -> HydrographGageEntry via inspect",
+    "get_hydrograph_group_id(idx: int) -> str via inspect",
+    "get_rdii(idx: int) -> RDIIEntry via inspect",
+    "get_rdii_decay(idx: int) -> RDIIDecayEntry via inspect",
+    "remove_dwf(entry_idx: int) -> None via call",
+    "remove_external(entry_idx: int) -> None via call",
+    "remove_hydrograph_entry(uh_name: str, month: int, response: int) -> None via call",
+    "remove_hydrograph_group(uh_name: str) -> None via call",
+    "remove_rdii(entry_idx: int) -> None via call",
+    "remove_rdii_decay(uh_name: str, response: int) -> None via call",
+    "rename_hydrograph_group(idx: int, new_id: str) -> None via call",
+    "set_dwf_baseline(entry_idx: int, avg_value: float) -> None via call",
+    "set_external_baseline(entry_idx: int, baseline: float) -> None via call",
+    "set_external_scale(entry_idx: int, scale: float) -> None via call",
+    "set_hydrograph_gage(uh_name: str, gage_name: str) -> None via call",
+    "set_hydrograph_ia(uh_name: str, month: int, response: int, dmax: float, drecov: float, dinit: float) -> None via call",
+    "set_hydrograph_rtk(uh_name: str, month: int, response: int, r: float, t: float, k: float) -> None via call",
+    "set_rdii_decay(uh_name: str, response: int, k_dep: float, k_0: float, k_T: float, T_ref: float, theta_rec: float, T_freeze: float, snow_on: bool = \u2026, snow_T: float = \u2026, snow_ddf: float = \u2026) -> None via call"
+   ]
+  },
+  "infrastructure": {
+   "fields": [],
+   "methods": [],
+   "subviews": {
+    "inlet_usages": [],
+    "inlets": [],
+    "lids": [],
+    "streets": [],
+    "transects": []
+   }
+  },
+  "infrastructure.inlet_usages": {
+   "fields": [],
+   "methods": [
+    "find_link(link_idx: int) -> int via inspect",
+    "find_node(node_idx: int) -> int via inspect",
+    "get(usage_idx: int) -> dict[str, Any] via inspect",
+    "items() -> list[tuple[int, Iterator[dict[str, Any]]]] via inspect",
+    "remove(usage_idx: int) -> None via call",
+    "set(host_kind: InletHostKind | int, host_idx: int, design_idx: int, capture_node_idx: int, num_inlets: int = \u2026, pct_clogged: float = \u2026, flow_limit: float = \u2026, local_depress: float = \u2026, local_width: float = \u2026, placement: InletPlacement | int = \u2026) -> int via call",
+    "validate(record: Mapping[str, Any]) -> None via inspect"
+   ]
+  },
+  "infrastructure.inlets": {
+   "fields": [],
+   "methods": [
+    "add(inlet_id: str, inlet_type: str) -> int via call",
+    "get_comment(key: Union[int, str]) -> str via inspect",
+    "get_design(key: Union[int, str]) -> dict[str, Any] via inspect",
+    "get_id(idx: int) -> str via inspect",
+    "get_index(inlet_id: str) -> int via inspect",
+    "get_params(idx: int) -> dict[str, float | str] via inspect",
+    "get_type(idx: int) -> str via inspect",
+    "items() -> list[tuple[int, Iterator[str]]] via inspect",
+    "rename(key: Union[int, str], new_id: str) -> None via call",
+    "set_comment(key: Union[int, str], text: str) -> None via call",
+    "set_design(key: Union[int, str], design: dict[str, Any] | None = \u2026) -> None via call",
+    "set_params(idx: int, length: float = \u2026, width: float = \u2026, grate_type: str = \u2026, open_area: float = \u2026, splash_veloc: float = \u2026) -> None via call",
+    "validate_design(design: Mapping[str, Any]) -> dict[str, Any] via inspect"
+   ]
+  },
+  "infrastructure.lids": {
+   "fields": [],
+   "methods": [
+    "add(lid_id: str, lid_type: LidType) -> int via call",
+    "assign_node(node: Union[int, str], control: Union[int, str], initial_saturation: float = \u2026) -> None via call",
+    "get_drain(idx: int) -> dict[str, float] via inspect",
+    "get_drain_curve(idx: int) -> str via inspect",
+    "get_drainmat(idx: int) -> dict[str, float] via inspect",
+    "get_extra(idx: int, field: int) -> float via inspect",
+    "get_flow_options(key: Union[int, str]) -> dict[str, int | float] via inspect",
+    "get_id(idx: int) -> str via inspect",
+    "get_index(lid_id: str) -> int via inspect",
+    "get_layers(key: Union[int, str]) -> list[LidNodeLayer] via inspect",
+    "get_materials(key: Union[int, str]) -> list[dict[str, float]] via inspect",
+    "get_outlet_anchor(link: Union[int, str]) -> tuple[int, str] | None via inspect",
+    "get_pavement(idx: int) -> dict[str, float] via inspect",
+    "get_removal(idx: int, constituent: int) -> float via inspect",
+    "get_soil(idx: int) -> dict[str, float] via inspect",
+    "get_storage(idx: int) -> dict[str, float] via inspect",
+    "get_surface(idx: int) -> dict[str, float] via inspect",
+    "get_treatments(key: Union[int, str]) -> list[LidLayerTreatment] via inspect",
+    "get_type(idx: int) -> int via inspect",
+    "items() -> list[tuple[int, Iterator[str]]] via inspect",
+    "node_assignment(node: Union[int, str]) -> tuple[int, float] | None via inspect",
+    "node_base_area(node: Union[int, str]) -> float via inspect",
+    "node_bottom(node: Union[int, str]) -> str via inspect",
+    "node_bottom_state(node: Union[int, str]) -> dict[str, int | float] via inspect",
+    "node_profile(node: Union[int, str]) -> list[dict[str, int | float]] via inspect",
+    "node_snapshot(node: Union[int, str]) -> dict[str, Any] via inspect",
+    "prepare_node(node: Union[int, str], control: Union[int, str] | None, initial_saturation: float = \u2026, bottom: int = \u2026) -> dict[str, Any] via call",
+    "remove_node(node: Union[int, str]) -> None via call",
+    "rename(key: Union[int, str], new_id: str) -> None via call",
+    "replace_node(node: Union[int, str], snapshot: Mapping[str, Any]) -> None via call",
+    "replace_usages(subcatchment: Union[int, str], records: Iterable[Mapping[str, Any]]) -> None via call",
+    "richards_profile(node: Union[int, str]) -> list[dict[str, float]] via inspect",
+    "richards_statistics(node: Union[int, str]) -> dict[str, int | float] via inspect",
+    "set_drain(idx: int, coeff: float, expon: float, offset: float) -> None via call",
+    "set_drainmat(idx: int, thick: float, void_frac: float, roughness: float) -> None via call",
+    "set_extra(idx: int, field: int, value: float) -> None via call",
+    "set_layers(key: Union[int, str], layers: Iterable[LidNodeLayer], treatments: Iterable[LidLayerTreatment] | None = \u2026, flow: Mapping[str, int | float] | None = \u2026, materials: Iterable[Mapping[str, float]] | None = \u2026) -> None via call",
+    "set_node_bottom(node: Union[int, str], mode: str) -> None via call",
+    "set_outlet_anchor(link: Union[int, str], layer: int, position: str = \u2026) -> None via call",
+    "set_pavement(idx: int, thick: float, void_ratio: float, frac_imperv: float, ksat: float, clog_factor: float = \u2026, regen_days: float = \u2026, regen_degree: float | None = \u2026) -> None via call",
+    "set_removal(idx: int, constituent: int, percent: float) -> None via call",
+    "set_soil(idx: int, thick: float, porosity: float, fc: float, wp: float, ksat: float, kslope: float) -> None via call",
+    "set_storage(idx: int, thick: float, void_frac: float, ksat: float) -> None via call",
+    "set_surface(idx: int, storage: float, roughness: float, slope: float) -> None via call",
+    "set_type(idx: int, lid_type: LidType) -> None via call",
+    "usage_add(subcatchment: Union[int, str], lid: int, number: int, area: float, width: float, init_sat: float = \u2026, from_imperv: float = \u2026) -> None via call",
+    "usage_count() -> int via inspect",
+    "usage_get(usage_idx: int) -> dict[str, float | int] via inspect",
+    "usage_record(usage_idx: int) -> dict[str, Any] via inspect",
+    "usage_remove(usage_idx: int) -> None via call",
+    "validate_layers(key: Union[int, str], layers: Iterable[LidNodeLayer], flow: Mapping[str, Any], treatments: Iterable[LidLayerTreatment] | None = \u2026, materials: Iterable[Mapping[str, float]] | None = \u2026) -> None via call",
+    "validate_node(node: Union[int, str], snapshot: Mapping[str, Any]) -> None via call",
+    "validate_type(idx: int, lid_type: int) -> None via inspect",
+    "validate_usage(record: Mapping[str, Any]) -> None via inspect"
+   ]
+  },
+  "infrastructure.streets": {
+   "fields": [],
+   "methods": [
+    "add(street_id: str) -> int via call",
+    "get_id(idx: int) -> str via inspect",
+    "get_index(street_id: str) -> int via inspect",
+    "get_params(idx: int) -> dict[str, float] via inspect",
+    "items() -> list[tuple[int, Iterator[str]]] via inspect",
+    "rename(key: Union[int, str], new_id: str) -> None via call",
+    "set_params(idx: int, t_crown: float, h_curb: float, sx: float, n_road: float, gutter_depres: float = \u2026, gutter_width: float = \u2026, sides: int = \u2026, back_width: float = \u2026, back_slope: float = \u2026, back_n: float = \u2026) -> None via call"
+   ]
+  },
+  "infrastructure.transects": {
+   "fields": [],
+   "methods": [
+    "add(transect_id: str) -> int via call",
+    "add_station(idx: int, station: float, elevation: float) -> None via call",
+    "clear_stations(idx: int) -> None via call",
+    "get_bank_stations(idx: int) -> Tuple[float, float] via inspect",
+    "get_comments(idx: int) -> str via inspect",
+    "get_encroachment_stations(idx: int) -> Tuple[float, float] via inspect",
+    "get_id(idx: int) -> str via inspect",
+    "get_index(transect_id: str) -> int via inspect",
+    "get_modifiers(idx: int) -> Tuple[float, float, float] via inspect",
+    "get_roughness(idx: int) -> Tuple[float, float, float] via inspect",
+    "get_station(idx: int, station_idx: int) -> Tuple[float, float] via inspect",
+    "items() -> list[tuple[int, Iterator[str]]] via inspect",
+    "remove(key: Union[int, str]) -> None via call",
+    "rename(key: Union[int, str], new_id: str) -> None via call",
+    "set_bank_stations(idx: int, left: float, right: float) -> None via call",
+    "set_comments(idx: int, text: str) -> None via call",
+    "set_encroachment_stations(idx: int, left: float, right: float) -> None via call",
+    "set_modifiers(idx: int, n_factor: float, x_factor: float, y_factor: float) -> None via call",
+    "set_roughness(idx: int, n_left: float, n_right: float, n_channel: float) -> None via call",
+    "station_count(idx: int) -> int via inspect",
+    "stations(idx: int) -> List[Tuple[float, float]] via inspect"
+   ]
+  },
+  "initial_quality": {
+   "fields": [
+    "TEMPERATURE: str r",
+    "WATER_AGE: str r",
+    "file_path: str rw"
+   ],
+   "methods": [
+    "get_item(key: int) -> InitialQualityEntry via inspect",
+    "is_file(row_index: int) -> bool via inspect",
+    "items() -> list[tuple[int, InitialQualityEntry]] via inspect",
+    "remove(row_index: int) -> None via call",
+    "set(constituent: str, value: float, node: Optional[Union[int, str]] = \u2026, link: Optional[Union[int, str]] = \u2026) -> None via call"
+   ]
+  },
+  "landuse": {
+   "collection": "quality.landuses",
+   "fields": [
+    "id: str r",
+    "index: int r",
+    "sweep_interval: float rw [d]",
+    "sweep_removal: float rw [fraction]"
+   ],
+   "key": "Union[int, str]",
+   "methods": [
+    "rename(new_id: str) -> None via call"
+   ]
+  },
+  "link": {
+   "collection": "links",
+   "fields": [
+    "barrels: int rw",
+    "capacity: float r [fraction]",
+    "closed: bool rw",
+    "control_setting: float rw [dimensionless]",
+    "culvert_code: int rw",
+    "depth: float r [length]",
+    "flap_gate: bool rw",
+    "flow: float rw [flow]",
+    "from_node: ref:node r",
+    "hyd_power: float r [ft-lb/s]",
+    "id: str r",
+    "index: int r",
+    "initial_flow: float rw [flow]",
+    "length: float rw [length]",
+    "loss_coeff: Tuple[float, float, float] rw",
+    "max_flow: float rw [flow]",
+    "offset_dn: float rw [length]",
+    "offset_up: float rw [length]",
+    "roughness: float rw [Manning's n]",
+    "seep_rate: float rw [rain_rate]",
+    "slope: float r [fraction]",
+    "slot_volume: float r [volume]",
+    "solver: Solver r",
+    "tag: str rw",
+    "target_setting: float rw [dimensionless]",
+    "to_node: ref:node r",
+    "type: LinkType r",
+    "velocity: float r [velocity]",
+    "volume: float r [volume]",
+    "xsect: XSection rw"
+   ],
+   "key": "Union[int, str]",
+   "methods": [
+    "quality(pollutant: Union[int, str]) -> float via inspect",
+    "set_nodes(from_node: Union[Node, Union[int, str]], to_node: Union[Node, Union[int, str]]) -> None via call"
+   ],
+   "subtype_field": "type",
+   "subviews": {
+    "orifice": [
+     "open_close_rate",
+     "type"
+    ],
+    "outlet": [
+     "expon",
+     "rating_type"
+    ],
+    "pump": [
+     "curve",
+     "init_state",
+     "shutoff_depth",
+     "startup_depth"
+    ],
+    "stats": [
+     "max_filling",
+     "max_flow",
+     "max_velocity",
+     "peak_slot_share",
+     "pump_cycles",
+     "pump_on_time",
+     "pump_volume",
+     "slot_share",
+     "surcharge_time",
+     "vol_flow"
+    ],
+    "weir": [
+     "crest_height",
+     "discharge_coeff",
+     "end_contractions",
+     "type"
+    ],
+    "xsect": [
+     "g1",
+     "g2",
+     "g3",
+     "g4",
+     "shape"
+    ]
+   }
+  },
+  "link.orifice": {
+   "fields": [
+    "open_close_rate: float rw [1/s]",
+    "type: OrificeType rw"
+   ],
+   "methods": [],
+   "subtypes": [
+    "ORIFICE"
+   ]
+  },
+  "link.outlet": {
+   "fields": [
+    "expon: float rw [dimensionless]",
+    "rating_type: OutletRatingType rw"
+   ],
+   "methods": [],
+   "subtypes": [
+    "OUTLET"
+   ]
+  },
+  "link.pump": {
+   "fields": [
+    "curve: int rw",
+    "init_state: bool rw",
+    "shutoff_depth: float rw [length]",
+    "startup_depth: float rw [length]"
+   ],
+   "methods": [],
+   "subtypes": [
+    "PUMP"
+   ]
+  },
+  "link.stats": {
+   "fields": [
+    "max_filling: float r [fraction]",
+    "max_flow: float r [flow]",
+    "max_velocity: float r [velocity]",
+    "peak_slot_share: float r [fraction]",
+    "pump_cycles: int r",
+    "pump_on_time: float r [s]",
+    "pump_volume: float r [volume]",
+    "slot_share: float r [fraction]",
+    "surcharge_time: float r [s]",
+    "vol_flow: float r [volume]"
+   ],
+   "methods": []
+  },
+  "link.weir": {
+   "fields": [
+    "crest_height: float rw [length]",
+    "discharge_coeff: float rw [weir_coeff]",
+    "end_contractions: float rw [count]",
+    "type: WeirType rw"
+   ],
+   "methods": [],
+   "subtypes": [
+    "WEIR"
+   ]
+  },
+  "link.xsect": {
+   "fields": [
+    "g1: float r [length]",
+    "g2: float r [depends on the cross-section shape (see xsect.shape)]",
+    "g3: float r [depends on the cross-section shape (see xsect.shape)]",
+    "g4: float r [depends on the cross-section shape (see xsect.shape)]",
+    "shape: XSectShape r"
+   ],
+   "methods": [
+    "as_tuple() -> Tuple[XSectShape, float, float, float, float] via inspect",
+    "boundary() -> SectionBoundary via inspect",
+    "geometry() -> XSectionGeometry via inspect",
+    "info() -> CrossSection via inspect",
+    "items() -> list[tuple[int, Iterator[Any]]] via inspect",
+    "polygon() -> Tuple[NDArray[np.float64], NDArray[np.float64]] via inspect",
+    "set_boundary(x: Any, y: Any, policy: GeomChangePolicy, bulge: Any | None = \u2026, is_open: bool = \u2026) -> float via call",
+    "set_polygon(x: Any, y: Any, policy: GeomChangePolicy) -> float via call"
+   ]
+  },
+  "links": {
+   "element": "link",
+   "fields": [
+    "capacities: NDArray[Any] r [dimensionless]",
+    "control_settings: NDArray[Any] r [dimensionless]",
+    "depths: NDArray[Any] r [length]",
+    "flows: NDArray[Any] rw [flow]",
+    "hyd_powers: NDArray[Any] r [ft-lb/s]",
+    "ids: NDArray[Any] r",
+    "target_settings: NDArray[Any] r [dimensionless]",
+    "velocities: NDArray[Any] r [velocity]",
+    "volumes: NDArray[Any] r [volume]"
+   ],
+   "methods": [
+    "add(link_id: str, link_type: LinkType) -> Link via call",
+    "get_id(idx: int) -> str via inspect",
+    "get_index(link_id: str) -> int via inspect",
+    "get_xsect_info(key: Union[int, str]) -> CrossSection via inspect",
+    "pop_last(link_id: str) -> None via call",
+    "pump_stats() -> Tuple[NDArray[Any], NDArray[Any], NDArray[Any]] via inspect",
+    "qualities(pollutant: Union[int, str]) -> NDArray[Any] via inspect",
+    "rename(key: Union[int, str], new_id: str) -> None via call",
+    "restore_authored_orientation() -> int via call"
+   ]
+  },
+  "mass_balance": {
+   "fields": [
+    "max_courant: float r [dimensionless]",
+    "routing_continuity_error: float r [fraction]",
+    "routing_diagnostics: RoutingDiagnostics r",
+    "routing_report_continuity_error: float r [fraction]",
+    "runoff_continuity_error: float r [fraction]"
+   ],
+   "methods": [
+    "quality_continuity_error(pollutant: Union[int, str]) -> float via inspect",
+    "quality_evap_loss(pollutant: Union[int, str]) -> float via inspect",
+    "quality_seep_loss(pollutant: Union[int, str]) -> float via inspect",
+    "routing_total(component: RoutingTotal) -> float via inspect",
+    "runoff_total(component: RunoffTotal) -> float via inspect"
+   ]
+  },
+  "material_split": {
+   "fields": [],
+   "methods": [
+    "apply_geometry(frame: SplitFrame) -> None via call",
+    "bind(surface: Solver, capacity: int = \u2026) -> None via call",
+    "checkpoint_capabilities() -> int via call",
+    "checkpoint_capture() -> bytes via call",
+    "checkpoint_enable(outputs: bool = \u2026) -> None via call",
+    "checkpoint_prepare_outputs() -> None via call",
+    "checkpoint_restore(data: bytes, expected_seconds: float | None = \u2026) -> None via call",
+    "configure(role: SplitRole | int) -> None via call",
+    "copy_packet(text: str) -> str via call",
+    "decode(text: str) -> SplitFrame via call",
+    "encode(frame: SplitFrame) -> str via call",
+    "evaluate(phase: SplitPhase | int, request: SplitFrame) -> SplitFrame via call",
+    "geometry() -> SplitFrame via call",
+    "set_callback(callback: Callable[[SplitPhase, SplitFrame], SplitFrame] | None) -> None via call",
+    "set_transport(callback: Callable[[int, str], str]) -> None via call",
+    "validate_input() -> None via call"
+   ]
+  },
+  "node": {
+   "collection": "nodes",
+   "fields": [
+    "crown_elev: float r [length]",
+    "degree: int r",
+    "depth: float rw [length]",
+    "full_volume: float r [volume]",
+    "head: float r [length]",
+    "id: str r",
+    "index: int r",
+    "inflow: float r [flow]",
+    "initial_depth: float rw [length]",
+    "invert_elev: float rw [length]",
+    "is_inlet: bool rw",
+    "is_virtual: bool rw",
+    "lateral_inflow: float rw [flow]",
+    "losses: float r [volume]",
+    "max_depth: float rw [length]",
+    "outflow: float r [flow]",
+    "overflow: float r [flow]",
+    "ponded_area: float rw [area]",
+    "rim_depth: float rw [length]",
+    "solver: Solver r",
+    "storage_area: float rw [area]",
+    "surcharge_depth: float rw [length]",
+    "tag: str rw",
+    "type: NodeType r",
+    "virtual_rule_violation: int r",
+    "volume: float r [volume]"
+   ],
+   "key": "Union[int, str]",
+   "methods": [
+    "depth_from_volume(volume: float) -> float via inspect",
+    "inlet_rule_violation(for_drop_inlet: bool = \u2026) -> int via inspect",
+    "quality(pollutant: Union[int, str]) -> float via inspect",
+    "set_head_boundary(head: float) -> None via call",
+    "set_quality_mass_flux(pollutant: Union[int, str], mass_rate: float) -> None via call"
+   ],
+   "subtype_field": "type",
+   "subviews": {
+    "divider": [
+     "params",
+     "type"
+    ],
+    "outfall": [
+     "export_receipt",
+     "flap_gate",
+     "param",
+     "route_to",
+     "type"
+    ],
+    "stats": [
+     "max_depth",
+     "max_overflow",
+     "time_flooded",
+     "vol_flooded"
+    ],
+    "storage": [
+     "curve",
+     "exfil_params",
+     "functional",
+     "geometry",
+     "seep_rate",
+     "shape"
+    ]
+   }
+  },
+  "node.divider": {
+   "fields": [
+    "params: dict[str, int | float] rw",
+    "type: int rw"
+   ],
+   "methods": [],
+   "subtypes": [
+    "DIVIDER"
+   ]
+  },
+  "node.outfall": {
+   "fields": [
+    "export_receipt: dict[str, Any] r",
+    "flap_gate: bool rw",
+    "param: float r [length]",
+    "route_to: int rw",
+    "type: OutfallType rw"
+   ],
+   "methods": [
+    "get_tidal_curve() -> int via inspect",
+    "get_timeseries() -> int via inspect",
+    "set_stage(stage: float) -> None via call",
+    "set_tidal_curve(curve_idx: int) -> None via call",
+    "set_timeseries(ts_idx: int) -> None via call"
+   ],
+   "subtypes": [
+    "OUTFALL"
+   ]
+  },
+  "node.stats": {
+   "fields": [
+    "max_depth: float r [length]",
+    "max_overflow: float r [flow]",
+    "time_flooded: float r [s]",
+    "vol_flooded: float r [volume]"
+   ],
+   "methods": []
+  },
+  "node.storage": {
+   "fields": [
+    "curve: int rw",
+    "exfil_params: Tuple[float, float, float] rw",
+    "functional: Tuple[float, float, float] rw",
+    "geometry: Tuple[float, float, float] rw",
+    "seep_rate: float rw [rain_rate]",
+    "shape: StorageShape rw"
+   ],
+   "methods": [],
+   "subtypes": [
+    "STORAGE"
+   ]
+  },
+  "nodes": {
+   "element": "node",
+   "fields": [
+    "depths: NDArray[Any] rw [length]",
+    "heads: NDArray[Any] r [length]",
+    "ids: NDArray[Any] r",
+    "inflows: NDArray[Any] r [flow]",
+    "lateral_inflows: NDArray[Any] r [flow]",
+    "losses: NDArray[Any] r [volume]",
+    "outflows: NDArray[Any] r [flow]",
+    "overflows: NDArray[Any] r [flow]",
+    "volumes: NDArray[Any] r [volume]"
+   ],
+   "methods": [
+    "add(node_id: str, node_type: NodeType) -> Node via call",
+    "get_id(idx: int) -> str via inspect",
+    "get_index(node_id: str) -> int via inspect",
+    "pop_last(node_id: str) -> None via call",
+    "qualities(pollutant: Union[int, str]) -> NDArray[Any] via inspect",
+    "rename(key: Union[int, str], new_id: str) -> None via call",
+    "set_lateral_inflows(values: NDArray[Any]) -> None via call"
+   ]
+  },
+  "options": {
+   "fields": [
+    "crs: str r",
+    "end_datetime: datetime rw",
+    "report_start_datetime: datetime rw",
+    "routing_step: timedelta r",
+    "start_datetime: datetime rw"
+   ],
+   "methods": [
+    "delete_item(key: str) -> None via call",
+    "get_item(key: str) -> str via inspect",
+    "items() -> list[tuple[str, str]] via inspect",
+    "set_item(key: str, value: str) -> None via call"
+   ],
+   "subviews": {
+    "ext": []
+   }
+  },
+  "options.ext": {
+   "fields": [],
+   "methods": [
+    "delete_item(key: str) -> None via call",
+    "get_item(key: str) -> str via inspect",
+    "items() -> list[tuple[str, str]] via inspect",
+    "set_item(key: str, value: str) -> None via call"
+   ]
+  },
+  "output": {
+   "link": [
+    "flow",
+    "depth",
+    "velocity",
+    "volume",
+    "capacity",
+    "pollut_base"
+   ],
+   "node": [
+    "depth",
+    "head",
+    "volume",
+    "lateral_inflow",
+    "total_inflow",
+    "overflow",
+    "pollut_base"
+   ],
+   "note": "Pollutant concentrations: variable 'quality:<pollutant id>'.",
+   "subcatchment": [
+    "rainfall",
+    "snow_depth",
+    "evap",
+    "infil",
+    "runoff",
+    "gw_flow",
+    "gw_elev",
+    "soil_moist",
+    "pollut_base",
+    "snow_swe",
+    "snow_energy",
+    "snow_surface_temp",
+    "snow_bulk_temp",
+    "snow_albedo",
+    "snow_cover",
+    "snow_melt",
+    "snow_input",
+    "snow_sublimation",
+    "snow_time"
+   ],
+   "system": [
+    "temperature",
+    "rainfall",
+    "snow_depth",
+    "infil",
+    "runoff",
+    "dw_inflow",
+    "gw_inflow",
+    "rdii_inflow",
+    "ext_inflow",
+    "total_inflow",
+    "flooding",
+    "outflow",
+    "storage",
+    "evap",
+    "pet",
+    "lat_inflow"
+   ]
+  },
+  "passive_exchange": {
+   "fields": [],
+   "methods": [
+    "attempt() -> PassiveLeg via inspect",
+    "enable(capacity: int = \u2026, preflight: int = \u2026) -> None via call",
+    "enable_checkpoint() -> None via call",
+    "leg(leg: int) -> PassiveLeg via inspect",
+    "pool(node: int) -> PassivePool via inspect",
+    "receipt(receipt: int) -> PassiveReceipt via inspect",
+    "row(receipt: int, row: int, remaining: int = \u2026) -> PassiveRow via inspect",
+    "status() -> PassiveStatus via inspect"
+   ]
+  },
+  "pattern": {
+   "collection": "patterns",
+   "fields": [
+    "factors: list[float] r",
+    "id: str r",
+    "index: int r",
+    "solver: Solver r",
+    "type: PatternType r"
+   ],
+   "key": "Union[int, str]",
+   "methods": [
+    "set_factors(values: Iterable[float], type: PatternType = \u2026) -> None via call"
+   ]
+  },
+  "patterns": {
+   "element": "pattern",
+   "fields": [],
+   "methods": [
+    "add(pattern_id: str, type: PatternType = \u2026) -> Pattern via call",
+    "get_index(pattern_id: str) -> int via inspect",
+    "remove(key: Union[int, str]) -> None via call",
+    "rename(key: Union[int, str], new_id: str) -> None via call"
+   ]
+  },
+  "pollutant": {
+   "collection": "pollutants",
+   "fields": [
+    "co_pollutant: Optional[Tuple['Pollutant', float]] r",
+    "dwf_conc: float rw [pollutant concentration units]",
+    "gw_conc: float rw [pollutant concentration units]",
+    "id: str r",
+    "index: int r",
+    "inflow_conc: float rw [pollutant concentration units]",
+    "init_conc: float rw [pollutant concentration units]",
+    "kdecay: float rw [1/day]",
+    "mwt: float rw [g/mol]",
+    "rain_conc: float rw [pollutant concentration units]",
+    "rdii_conc: float rw [pollutant concentration units]",
+    "snow_only: bool rw",
+    "solver: Solver r",
+    "units: ConcentrationUnits rw"
+   ],
+   "key": "Union[int, str]",
+   "methods": [
+    "set_co_pollutant(co: Union['Pollutant', Union[int, str]], fraction: float) -> None via call"
+   ]
+  },
+  "pollutants": {
+   "element": "pollutant",
+   "fields": [],
+   "methods": [
+    "add(pollut_id: str, units: ConcentrationUnits = \u2026) -> Pollutant via call",
+    "get_id(idx: int) -> str via inspect",
+    "get_index(pollut_id: str) -> int via inspect",
+    "rename(key: Union[int, str], new_id: str) -> None via call",
+    "set_link_quality(link: Union[int, str], pollutant: Union[int, str], conc: float) -> None via call",
+    "set_node_quality(node: Union[int, str], pollutant: Union[int, str], conc: float) -> None via call"
+   ]
+  },
+  "process_components": {
+   "fields": [],
+   "methods": [
+    "add_search_path(directory: Union[str, 'os.PathLike[str]']) -> None via call",
+    "arguments(key: Union[int, str]) -> tuple[tuple[str, str], ...] via inspect",
+    "get_index(component_id: str) -> int via inspect",
+    "get_item(key: Union[int, str]) -> ProcessComponent via inspect",
+    "items() -> list[tuple[Union[int, str], ProcessComponent]] via inspect",
+    "known() -> tuple[KnownProcessComponent, ...] via inspect",
+    "libraries() -> tuple[ComponentLibrary, ...] via inspect",
+    "register(component_id: str, config_path: str = \u2026) -> ProcessComponent via call",
+    "remove(key: Union[int, str]) -> None via call",
+    "set_argument(key: Union[int, str], name: str, value: str | None) -> None via call"
+   ]
+  },
+  "quality": {
+   "fields": [],
+   "methods": [
+    "clear_treatment(node: Union[int, str], pollutant: Union[int, str]) -> None via call",
+    "get_buildup(landuse: Union[int, str], pollutant: Union[int, str]) -> Dict[str, object] via inspect",
+    "get_treatment(node: Union[int, str], pollutant: Union[int, str]) -> str via inspect",
+    "get_washoff(landuse: Union[int, str], pollutant: Union[int, str]) -> Dict[str, object] via inspect",
+    "set_buildup(landuse: Union[int, str], pollutant: Union[int, str], func: BuildupFunc, c1: float, c2: float, c3: float, normalizer: int = \u2026) -> None via call",
+    "set_treatment(node: Union[int, str], pollutant: Union[int, str], expression: str) -> None via call",
+    "set_washoff(landuse: Union[int, str], pollutant: Union[int, str], func: WashoffFunc, coeff: float, expon: float, sweep_effic: float = \u2026, bmp_effic: float = \u2026) -> None via call",
+    "validate_treatment_expression(expression: str) -> tuple[bool, str, int] via inspect"
+   ],
+   "subviews": {
+    "landuses": []
+   }
+  },
+  "quality.landuses": {
+   "element": "landuse",
+   "fields": [],
+   "methods": [
+    "add(landuse_id: str) -> Landuse via call",
+    "get_id(idx: int) -> str via inspect",
+    "get_index(landuse_id: str) -> int via inspect"
+   ]
+  },
+  "reactions": {
+   "fields": [],
+   "methods": [
+    "apply_text(text: str) -> None via call",
+    "check_text(text: str) -> ExpressionDiagnostic via inspect",
+    "functions() -> Tuple[ReactionFunction, ...] via inspect",
+    "get_option(key: str) -> str via inspect",
+    "hydraulic_variables() -> Tuple[ReactionHydVar, ...] via inspect",
+    "save(path: Optional[str] = \u2026) -> None via call",
+    "serialize() -> str via inspect",
+    "set_option(key: str, value: str) -> None via call",
+    "validate(expr: str, scope: ReactionScope = \u2026) -> ExpressionDiagnostic via inspect"
+   ],
+   "subviews": {
+    "coefficients": [],
+    "initial": [],
+    "species": [],
+    "terms": []
+   }
+  },
+  "reactions.coefficients": {
+   "element": "coefficient",
+   "fields": [],
+   "methods": [
+    "add(name: str, parameter: bool = \u2026, value: float = \u2026) -> ReactionCoefficient via call",
+    "get_index(key: Union[int, str]) -> int via inspect",
+    "remove(key: Union[int, str]) -> None via call"
+   ]
+  },
+  "reactions.initial": {
+   "fields": [],
+   "methods": [
+    "get_item(key: int) -> ReactionInitialEntry via inspect",
+    "items() -> list[tuple[int, ReactionInitialEntry]] via inspect",
+    "remove(row: int) -> None via call",
+    "set(is_link: bool, elem_index: int, species: Union[int, str], value: float) -> None via call"
+   ]
+  },
+  "reactions.species": {
+   "element": "species",
+   "fields": [],
+   "methods": [
+    "add(name: str, wall: bool = \u2026, units: str = \u2026, atol: float = \u2026, rtol: float = \u2026) -> ReactionSpecies via call",
+    "get_index(key: Union[int, str]) -> int via inspect",
+    "remove(key: Union[int, str]) -> None via call"
+   ]
+  },
+  "reactions.terms": {
+   "element": "term",
+   "fields": [],
+   "methods": [
+    "add(name: str, expr: str) -> ReactionTerm via call",
+    "get_index(key: Union[int, str]) -> int via inspect",
+    "remove(key: Union[int, str]) -> None via call"
+   ]
+  },
+  "refinement_forest": {
+   "construct": {
+    "args": [
+     "x",
+     "y",
+     "z",
+     "triangles"
+    ],
+    "via": "new"
+   },
+   "fields": [
+    "leaf_count: int r",
+    "node_count: int r",
+    "vertex_count: int r"
+   ],
+   "methods": [
+    "closure() -> ForestClosure via inspect",
+    "leaves() -> npt.NDArray[np.int32] via inspect",
+    "node(node: int) -> ForestNode via inspect",
+    "refine(nodes: npt.ArrayLike) -> int via call",
+    "rows() -> tuple[npt.NDArray[np.int32], npt.NDArray[np.int32]] via inspect",
+    "section() -> str via inspect",
+    "set_vertex_z(vertex: int, z: float) -> None via call",
+    "set_vertex_z_bulk(vertices: npt.ArrayLike, z: npt.ArrayLike) -> None via call",
+    "terrain_error(node: int) -> float via inspect",
+    "vertex(vertex: int) -> tuple[float, float, float] via inspect",
+    "vertices() -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.float64]] via inspect"
+   ]
+  },
+  "restart": {
+   "fields": [
+    "mode: str r",
+    "record_at: List[Union[str, datetime]] rw",
+    "record_continuation: bool r",
+    "record_every: float r [s]",
+    "record_file: str r",
+    "record_format: str r",
+    "source_file: str r",
+    "source_record: str r",
+    "source_run: str r",
+    "uses_checkpoint: bool r"
+   ],
+   "methods": []
+  },
+  "save_schedule": {
+   "fields": [],
+   "methods": [
+    "append(value: Any) -> None via call",
+    "clear() -> None via call",
+    "delete_item(key: int) -> None via call",
+    "get_format(idx: int) -> str via inspect",
+    "get_item(key: int) -> SaveScheduleEntry via inspect",
+    "insert(idx: int, value: Any) -> None via call",
+    "items() -> list[tuple[int, SaveScheduleEntry]] via inspect",
+    "legacy_omits() -> tuple[str, ...] via inspect",
+    "set_format(idx: int, fmt: str) -> None via call",
+    "set_item(key: int, value: SaveScheduleEntry) -> None via call"
+   ]
+  },
+  "snow": {
+   "fields": [
+    "cloud: dict[str, float | int | str] r",
+    "model: str rw",
+    "monthly_ranges: list[float] rw",
+    "radiation: dict[str, float | int] rw",
+    "step_seconds: float rw [s]"
+   ],
+   "methods": [
+    "apply_configuration(temperature_rows: str = \u2026, ueb_rows: str = \u2026, cloud: dict[str, Any] | None = \u2026) -> None via call",
+    "apply_packs(rows: Iterable[dict[str, Any]]) -> None via call",
+    "ledger() -> dict[str, float] via inspect",
+    "option(key: str) -> str via inspect",
+    "pack(name: str) -> dict[str, float | int] via inspect",
+    "preview_meteorology(path: str) -> dict[str, Any] via call",
+    "radiation_source(channel: int) -> str via inspect",
+    "set_option(key: str, value: str | float) -> None via call",
+    "set_pack(name: str, changes: dict[str, float | int] | None = \u2026) -> None via call",
+    "set_radiation_source(channel: int, value: str) -> None via call",
+    "state(subcatch: str | int, surface: int = \u2026) -> dict[str, float | int] via inspect"
+   ]
+  },
+  "snowpacks": {
+   "fields": [],
+   "methods": [
+    "add(obj_id: str) -> int via call",
+    "get_id(idx: int) -> str via inspect",
+    "get_impervious(snowpack: Union[int, str]) -> dict[str, float] via inspect",
+    "get_index(obj_id: str) -> int via inspect",
+    "get_pervious(snowpack: Union[int, str]) -> dict[str, float] via inspect",
+    "get_plowable(snowpack: Union[int, str]) -> dict[str, float] via inspect",
+    "get_removal(snowpack: Union[int, str]) -> dict[str, float] via inspect",
+    "get_removal_subcatch(snowpack: Union[int, str]) -> str via inspect",
+    "items() -> list[tuple[int, Iterator[str]]] via inspect",
+    "rename(key: Union[int, str], new_id: str) -> None via call",
+    "set_impervious(snowpack: Union[int, str], cmin: float, cmax: float, tbase: float, fwfrac: float, sd0: float, fw0: float, last: float) -> None via call",
+    "set_pervious(snowpack: Union[int, str], cmin: float, cmax: float, tbase: float, fwfrac: float, sd0: float, fw0: float, last: float) -> None via call",
+    "set_plowable(snowpack: Union[int, str], cmin: float, cmax: float, tbase: float, fwfrac: float, sd0: float, fw0: float, last: float) -> None via call",
+    "set_removal(snowpack: Union[int, str], dsnow: float, fout: float, fimp: float, fperv: float, fimelt: float, fsubcatch: float) -> None via call",
+    "set_removal_subcatch(snowpack: Union[int, str], name: Optional[str]) -> None via call"
+   ]
+  },
+  "solver": {
+   "fields": [
+    "crs: str r",
+    "current_datetime: datetime r",
+    "elapsed: timedelta r",
+    "end_datetime: datetime rw",
+    "event_count: int r",
+    "flow_units: FlowUnits r",
+    "is_between_events: bool r",
+    "open_error_locations: list[InputError] r",
+    "open_errors: list[str] r",
+    "open_warnings: list[str] r",
+    "report_start_datetime: datetime rw",
+    "routing_step: timedelta r",
+    "sim_end_time: datetime r",
+    "sim_start_time: datetime r",
+    "start_datetime: datetime rw",
+    "state: EngineState r",
+    "steady_state_skip: bool rw",
+    "thread_info: ThreadInfo r",
+    "transport_matrix: dict[TransportDomain, dict[TransportClass, TransportCell]] r",
+    "unit_system: str r"
+   ],
+   "methods": [
+    "advance_to(seconds: float) -> timedelta via call",
+    "close() -> None via call",
+    "close_runoff_interface() -> None via call",
+    "create() -> None via call",
+    "destroy() -> None via call",
+    "effective_threads(requested: int = \u2026) -> EffectiveThreads via inspect",
+    "end() -> None via call",
+    "frozen_ground_rows(mesh: bool = \u2026) -> dict[str, tuple[float, ...]] via inspect",
+    "fv_device_supported() -> tuple[bool, str] via inspect",
+    "initialize() -> None via call",
+    "open(plugin_lib: Optional[Union[str, PathLike[str]]] = \u2026) -> None via call",
+    "open_metadata() -> None via call",
+    "open_results(surface: Optional[Union[str, PathLike[str]]] = \u2026, live: bool = \u2026) -> Results via call",
+    "open_runoff_interface_read(path: Union[str, PathLike[str]]) -> None via call",
+    "open_runoff_interface_write(path: Union[str, PathLike[str]]) -> None via call",
+    "open_simulation_period() -> None via call",
+    "plugin_get(idx: int) -> tuple[str, str] via inspect",
+    "plugin_remove(path_or_id: str) -> None via call",
+    "plugin_set(path_or_id: str, args: str = \u2026) -> None via call",
+    "plugins_count() -> int via inspect",
+    "read_runoff_step() -> bool via call",
+    "remove_frozen_ground(name: str, mesh: bool = \u2026) -> None via call",
+    "report() -> None via call",
+    "request_cancel() -> None via call",
+    "run() -> None via call",
+    "save_runoff_step(dt: Union[timedelta, float]) -> None via call",
+    "set_frozen_ground(name: str, values: Sequence[float], mesh: bool = \u2026) -> None via call",
+    "set_lenient_open(on: bool = \u2026) -> None via call",
+    "set_phase_callback(callback: Callable[[int, float, float], None] | None) -> None via call",
+    "set_progress_callback(callback: Optional[Callable[[float], Optional[bool]]]) -> None via call",
+    "set_run_actor(author: str, agent_session: Optional[str] = \u2026, app: Optional[str] = \u2026) -> None via call",
+    "set_run_writers(output_writer: str, report_writer: Optional[str] = \u2026, path: Optional[Union[str, PathLike[str]]] = \u2026) -> None via call",
+    "set_step_begin_callback(callback: Optional[Callable[[float, float], None]]) -> None via call",
+    "set_step_end_callback(callback: Optional[Callable[[float, float], None]]) -> None via call",
+    "set_warning_callback(callback: Optional[Callable[[int, str], None]]) -> None via call",
+    "start(save_results: bool = \u2026) -> None via call",
+    "step() -> timedelta via call",
+    "steps() -> Iterator[timedelta] via call",
+    "stride(n_steps: int) -> timedelta via call",
+    "until(target: Union[datetime, timedelta]) -> timedelta via call",
+    "write(path: Union[str, PathLike[str]]) -> None via call",
+    "write_compat(path: Union[str, PathLike[str]], profile: InpProfile) -> None via call",
+    "write_geopackage(path: Union[str, PathLike[str]], crs: Optional[str] = \u2026) -> None via call",
+    "write_staged(final_path: Union[str, PathLike[str]], mapper: Callable[[str, int], Union[str, PathLike[str]] | None]) -> None via call",
+    "write_with_plugin(path: Union[str, PathLike[str]], output_plugin_id: str = \u2026) -> None via call"
+   ]
+  },
+  "spatial": {
+   "fields": [
+    "crs: str rw",
+    "map_dimensions: Tuple[float, float, float, float] rw",
+    "map_units: str rw"
+   ],
+   "methods": [
+    "gage_coord(gage: Union[int, str]) -> Tuple[float, float] via inspect",
+    "get_annotation(section: str) -> str via inspect",
+    "link_coord(link: Union[int, str]) -> Tuple[float, float] via inspect",
+    "link_vertices(link: Union[int, str]) -> NDArray[Any] via inspect",
+    "node_coord(node: Union[int, str]) -> Tuple[float, float] via inspect",
+    "node_coords() -> NDArray[Any] via inspect",
+    "node_has_coord(node: Union[int, str]) -> bool via inspect",
+    "set_annotation(section: str, text: str | None) -> None via call",
+    "set_gage_coord(gage: Union[int, str], x: float, y: float) -> None via call",
+    "set_link_coord(link: Union[int, str], x: float, y: float) -> None via call",
+    "set_link_vertices(link: Union[int, str], vertices: NDArray[Any]) -> None via call",
+    "set_node_coord(node: Union[int, str], x: float, y: float) -> None via call",
+    "set_node_coords(coords: NDArray[Any]) -> None via call",
+    "set_storage_polygon(node: Union[int, str], polygon: NDArray[Any]) -> None via call",
+    "set_subcatchment_coord(sub: Union[int, str], x: float, y: float) -> None via call",
+    "set_subcatchment_polygon(sub: Union[int, str], polygon: NDArray[Any]) -> None via call",
+    "storage_polygon(node: Union[int, str]) -> NDArray[Any] via inspect",
+    "subcatchment_coord(sub: Union[int, str]) -> Tuple[float, float] via inspect",
+    "subcatchment_polygon(sub: Union[int, str]) -> NDArray[Any] via inspect"
+   ]
+  },
+  "species": {
+   "collection": "reactions.species",
+   "fields": [
+    "atol: float r [pollutant concentration units]",
+    "index: int r",
+    "initial: float rw [pollutant concentration units]",
+    "is_wall: bool r",
+    "name: str r",
+    "pipe_expression: Tuple[ReactionExprForm, str] r",
+    "rain_conc: float rw [pollutant concentration units]",
+    "rtol: float r [dimensionless]",
+    "tank_expression: Tuple[ReactionExprForm, str] r",
+    "units: str r"
+   ],
+   "key": "Union[int, str]",
+   "methods": [
+    "get_expression(scope: ReactionScope) -> Tuple[ReactionExprForm, str] via inspect",
+    "set_expression(scope: ReactionScope, form: ReactionExprForm, expression: str = \u2026) -> None via call"
+   ]
+  },
+  "split": {
+   "fields": [],
+   "methods": [
+    "apply_geometry(frame: SplitFrame) -> None via call",
+    "configure(role: SplitRole | int) -> None via call",
+    "decode(text: str) -> SplitFrame via call",
+    "encode(frame: SplitFrame) -> str via call",
+    "evaluate(phase: SplitPhase | int, request: SplitFrame) -> SplitFrame via call",
+    "geometry() -> SplitFrame via call",
+    "set_callback(callback: Callable[[SplitPhase, SplitFrame], SplitFrame] | None) -> None via call",
+    "validate_input() -> None via call"
+   ]
+  },
+  "split_frame": {
+   "construct": {
+    "args": [
+     "solver"
+    ],
+    "via": "new"
+   },
+   "fields": [
+    "phase: int r",
+    "time: tuple[int, float, float] r"
+   ],
+   "methods": [
+    "close() -> None via call",
+    "node(index: int) -> dict[str, float] via call",
+    "outfall_return(subcatchment: int) -> float via call",
+    "source(index: int) -> dict[str, float] via call"
+   ]
+  },
+  "statistics": {
+   "fields": [
+    "link_max_filling: NDArray[Any] r [dimensionless]",
+    "link_max_flow: NDArray[Any] r",
+    "link_max_velocity: NDArray[Any] r",
+    "link_surcharge_time: NDArray[Any] r [s]",
+    "link_vol_flow: NDArray[Any] r [volume]",
+    "node_max_depth: NDArray[Any] r",
+    "node_max_overflow: NDArray[Any] r",
+    "node_time_flooded: NDArray[Any] r [s]",
+    "node_vol_flooded: NDArray[Any] r [volume]",
+    "subcatchment_max_runoff: NDArray[Any] r",
+    "subcatchment_precip: NDArray[Any] r [volume]",
+    "subcatchment_runoff_vol: NDArray[Any] r [volume]"
+   ],
+   "methods": [
+    "link_max_filling_at(idx: int) -> float via inspect",
+    "link_max_flow_at(idx: int) -> float via inspect",
+    "link_max_velocity_at(idx: int) -> float via inspect",
+    "link_surcharge_time_at(idx: int) -> float via inspect",
+    "link_vol_flow_at(idx: int) -> float via inspect",
+    "node_max_depth_at(idx: int) -> float via inspect",
+    "node_max_overflow_at(idx: int) -> float via inspect",
+    "node_time_flooded_at(idx: int) -> float via inspect",
+    "node_vol_flooded_at(idx: int) -> float via inspect",
+    "subcatchment_max_runoff_at(idx: int) -> float via inspect",
+    "subcatchment_runoff_vol_at(idx: int) -> float via inspect",
+    "summary_row_at(table: SummaryTable | int, row: int) -> SummaryRow via inspect",
+    "summary_table(table: SummaryTable | int) -> ReportTable via inspect",
+    "summary_tables() -> List[ReportTable] via inspect",
+    "summary_value_at(table: SummaryTable | int, row: int, column: int) -> float via inspect"
+   ]
+  },
+  "subcatchment": {
+   "collection": "subcatchments",
+   "fields": [
+    "aquifer: Optional[int] rw",
+    "area: float rw [land_area]",
+    "ds_imperv: float rw [rain_depth]",
+    "ds_perv: float rw [rain_depth]",
+    "evap: float r [evap_rate]",
+    "frozen_ground: Optional[tuple[float, float, float]] r",
+    "gage: ref:gage rw",
+    "groundwater: float r [flow]",
+    "gw_node: Optional[int] rw",
+    "gw_params: GroundwaterParams r",
+    "id: str r",
+    "imperv_pct: float rw [%]",
+    "index: int r",
+    "infil: float r [rain_rate]",
+    "n_imperv: float rw [Manning's n]",
+    "n_perv: float rw [Manning's n]",
+    "outlet: Union[Node, 'Subcatchment', None] r",
+    "rain_scale_factor: float rw [dimensionless]",
+    "rainfall: float rw [rain_rate]",
+    "runoff: float r [flow]",
+    "slope: float rw [%]",
+    "snow_depth: float r [length]",
+    "snow_scale_factor: float rw [dimensionless]",
+    "snowpack: Optional[str] rw",
+    "solver: Solver r",
+    "tag: str rw",
+    "width: float rw [length]",
+    "zero_imperv_pct: float rw [%]"
+   ],
+   "key": "Union[int, str]",
+   "methods": [
+    "coverages() -> list[float] via inspect",
+    "get_gw_state() -> tuple[float, float] via inspect",
+    "get_snow_state(surface: int) -> tuple[float, float, float, float] via inspect",
+    "ponded_quality(pollutant: Union[int, str]) -> float via inspect",
+    "quality(pollutant: Union[int, str]) -> float via inspect",
+    "set_gw_params(surf_elev: float, a1: float, b1: float, a2: float, b2: float, a3: float, tw: float, hstar: float) -> None via call",
+    "set_gw_state(theta: float = \u2026, lower_depth: float = \u2026) -> None via call",
+    "set_outlet_node(node: Union[Node, Union[int, str]]) -> None via call",
+    "set_outlet_subcatchment(sub: Union['Subcatchment', Union[int, str]]) -> None via call",
+    "set_ponded_quality(pollutant: Union[int, str], mass: float) -> None via call",
+    "set_snow_state(surface: int, swe: float = \u2026, fw: float = \u2026, ati: float = \u2026, coldc: float = \u2026) -> None via call"
+   ],
+   "subviews": {
+    "coverage": [],
+    "infiltration": [
+     "curve_number",
+     "curve_number_drying_time",
+     "green_ampt",
+     "horton",
+     "model"
+    ],
+    "loadings": [],
+    "stats": [
+     "max_runoff",
+     "precip",
+     "runoff_vol"
+    ]
+   }
+  },
+  "subcatchment.coverage": {
+   "fields": [],
+   "methods": [
+    "delete_item(key: str) -> None via call",
+    "get_item(key: str) -> float via inspect",
+    "items() -> list[tuple[str, float]] via inspect",
+    "set_item(key: str, value: float) -> None via call"
+   ]
+  },
+  "subcatchment.infiltration": {
+   "fields": [
+    "curve_number: float r [dimensionless]",
+    "curve_number_drying_time: float r [d]",
+    "green_ampt: Tuple[float, float, float] r",
+    "horton: Tuple[float, float, float, float] r",
+    "model: InfilModel rw"
+   ],
+   "methods": [
+    "set_curve_number(cn: float, drying_time: float) -> None via call",
+    "set_green_ampt(suction: float, conductivity: float, initial_deficit: float) -> None via call",
+    "set_horton(f0: float, fmin: float, decay: float, dry_time: float) -> None via call"
+   ]
+  },
+  "subcatchment.loadings": {
+   "fields": [],
+   "methods": [
+    "delete_item(key: str) -> None via call",
+    "get_item(key: str) -> float via inspect",
+    "items() -> list[tuple[str, float]] via inspect",
+    "set_item(key: str, value: float) -> None via call"
+   ]
+  },
+  "subcatchment.stats": {
+   "fields": [
+    "max_runoff: float r [flow]",
+    "precip: float r [volume]",
+    "runoff_vol: float r [volume]"
+   ],
+   "methods": []
+  },
+  "subcatchments": {
+   "element": "subcatchment",
+   "fields": [
+    "evaps: NDArray[Any] r [evap_rate]",
+    "ids: NDArray[Any] r",
+    "infils: NDArray[Any] r [rain_rate]",
+    "rainfalls: NDArray[Any] r [rain_rate]",
+    "runoffs: NDArray[Any] r [flow]",
+    "snow_depths: NDArray[Any] r [length]"
+   ],
+   "methods": [
+    "add(sub_id: str) -> Subcatchment via call",
+    "get_gwf_expression(key: Union[int, str], gwf_type: Union[GwfType, int]) -> str via inspect",
+    "get_id(idx: int) -> str via inspect",
+    "get_index(sub_id: str) -> int via inspect",
+    "gwf_functions() -> List[str] via inspect",
+    "gwf_variables() -> List[Tuple[str, str]] via inspect",
+    "qualities(pollutant: Union[int, str]) -> NDArray[Any] via inspect",
+    "rename(key: Union[int, str], new_id: str) -> None via call",
+    "set_gwf_expression(key: Union[int, str], gwf_type: Union[GwfType, int], expression: Optional[str]) -> None via call",
+    "validate_gwf_expression(expression: str) -> Tuple[bool, str, int] via inspect"
+   ]
+  },
+  "surface2d": {
+   "fields": [
+    "boundary_edge_count: int r",
+    "boundary_quality: tuple[BoundaryQuality2D, ...] r",
+    "continuity_error: float r [dimensionless]",
+    "dry_depth: float rw [m]",
+    "edge_stride: int r",
+    "geometry_scale_to_si: float r [dimensionless]",
+    "groundwater: Groundwater r",
+    "initial_bed_quality: tuple[InitialQuality2D, ...] r",
+    "initial_quality: tuple[InitialQuality2D, ...] r",
+    "is_active: bool r",
+    "max_depth: float r [m]",
+    "n_cells: int r",
+    "n_quads: int r",
+    "n_triangles: int r",
+    "n_vertices: int r",
+    "run_stats: dict[str, Any] r",
+    "solver_last_step: float r [s]",
+    "solver_steps: int r",
+    "sources: DomainSources r",
+    "species: tuple[str, ...] r",
+    "total_exchange_flow: float r [m3/s]",
+    "total_volume: float r [m3]",
+    "triangle_coupling_count: int r",
+    "triangle_coupling_rows: int r",
+    "vertex_coupling_count: int r"
+   ],
+   "methods": [
+    "add_triangle_coupling(tri_idx: int, node_name: str, cd: float, area: float) -> None via call",
+    "boundary_flow(cell: int, edge: int) -> float via inspect",
+    "boundary_receipt(cell: int, edge: int) -> SourceReceipt via inspect",
+    "clear_boundary(cell: int, edge: int) -> None via call",
+    "clear_edge_bc(cell: int, edge: int) -> None via call",
+    "clear_source(source_id: str = \u2026, cell: int | None = \u2026) -> None via call",
+    "clear_triangle_couplings() -> None via call",
+    "concentrations(species: int) -> npt.NDArray[np.float64] via inspect",
+    "edge_is_exterior(cell: int, edge: int) -> bool via inspect",
+    "force_clear_all() -> None via call",
+    "force_coupling_flux(idx: int, value: float, mode: SurfaceForcingMode = \u2026, persist: ForcingPersist = \u2026) -> None via call",
+    "force_evap(idx: int, value: float, mode: SurfaceForcingMode = \u2026, persist: ForcingPersist = \u2026) -> None via call",
+    "force_evap_uniform(value: float, mode: SurfaceForcingMode = \u2026, persist: ForcingPersist = \u2026) -> None via call",
+    "force_rainfall(idx: int, value: float, mode: SurfaceForcingMode = \u2026, persist: ForcingPersist = \u2026) -> None via call",
+    "force_rainfall_uniform(value: float, mode: SurfaceForcingMode = \u2026, persist: ForcingPersist = \u2026) -> None via call",
+    "get_cell_neighbours(idx: int) -> tuple[int, ...] via inspect",
+    "get_cell_vertex_count(idx: int) -> int via inspect",
+    "get_cell_vertices(idx: int) -> tuple[int, ...] via inspect",
+    "get_coupling_flux(idx: int) -> float via inspect",
+    "get_coupling_fluxes() -> npt.NDArray[np.float64] via inspect",
+    "get_coupling_volume_bulk() -> np.ndarray via inspect",
+    "get_depth(idx: int) -> float via inspect",
+    "get_depths() -> npt.NDArray[np.float64] via inspect",
+    "get_edge_bc_cum_flux(tri_idx: int, edge: int) -> float via inspect",
+    "get_edge_bc_flow(tri_idx: int, edge: int) -> float via inspect",
+    "get_edge_bc_flow_tseries_name(tri_idx: int, edge: int) -> str via inspect",
+    "get_edge_bc_head(tri_idx: int, edge: int) -> float via inspect",
+    "get_edge_bc_rating_curve_name(tri_idx: int, edge: int) -> str via inspect",
+    "get_edge_bc_slope(tri_idx: int, edge: int) -> float via inspect",
+    "get_edge_bc_tseries_name(tri_idx: int, edge: int) -> str via inspect",
+    "get_edge_bc_type(tri_idx: int, edge: int) -> SurfaceBoundaryType via inspect",
+    "get_edge_conveyance(tri: int, edge: int) -> float via inspect",
+    "get_edge_conveyance_bulk() -> npt.NDArray[np.float64] via inspect",
+    "get_edge_flux_bulk() -> npt.NDArray[np.float64] via inspect",
+    "get_edge_geometry_bulk() -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.float64]] via inspect",
+    "get_edge_wall_drag(tri_idx: int, edge: int) -> float via inspect",
+    "get_head(idx: int) -> float via inspect",
+    "get_heads() -> npt.NDArray[np.float64] via inspect",
+    "get_mass_balance() -> dict[str, float] via inspect",
+    "get_net_source(idx: int) -> float via inspect",
+    "get_node_coupling_default_type(node_idx: int) -> NodeCoupling2DType via inspect",
+    "get_node_coupling_param(node_idx: int, key: str) -> str via inspect",
+    "get_node_coupling_type(node_idx: int) -> tuple[NodeCoupling2DType, bool] via inspect",
+    "get_node_lid_state(node_idx: int) -> tuple[int, float, float] via inspect",
+    "get_node_lid_states() -> npt.NDArray[np.intc] via inspect",
+    "get_node_spill_withheld_bulk() -> np.ndarray via inspect",
+    "get_rain_volume_bulk() -> np.ndarray via inspect",
+    "get_rainfall(idx: int) -> float via inspect",
+    "get_rainfall_bulk() -> np.ndarray via inspect",
+    "get_report_rainfall_bulk(report_date: float) -> np.ndarray via inspect",
+    "get_stat_max_continuity_err() -> npt.NDArray[np.float64] via inspect",
+    "get_stat_max_depths() -> npt.NDArray[np.float64] via inspect",
+    "get_stat_max_velocities() -> npt.NDArray[np.float64] via inspect",
+    "get_surface_owners() -> npt.NDArray[np.intc] via inspect",
+    "get_triangle_area(idx: int) -> float via inspect",
+    "get_triangle_centroid(idx: int) -> tuple[float, float, float] via inspect",
+    "get_triangle_coupled_node(tri_idx: int) -> int via inspect",
+    "get_triangle_coupling_row(row_idx: int) -> tuple[int, int, float, float] via inspect",
+    "get_triangle_init_depth(idx: int) -> float via inspect",
+    "get_triangle_init_hgl(idx: int) -> float via inspect",
+    "get_triangle_init_velocity(idx: int) -> tuple[float, float] via inspect",
+    "get_triangle_mannings(idx: int) -> float via inspect",
+    "get_triangle_neighbours(idx: int) -> tuple[int, int, int] via inspect",
+    "get_triangle_tag(idx: int) -> str via inspect",
+    "get_triangle_vertices(idx: int) -> tuple[int, int, int] via inspect",
+    "get_velocities() -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]] via inspect",
+    "get_vertex_coords() -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.float64]] via inspect",
+    "get_vertex_coupled_node(vertex_idx: int) -> int via inspect",
+    "get_vertex_coupling_area(vertex_idx: int) -> float via inspect",
+    "get_vertex_coupling_cd(vertex_idx: int) -> float via inspect",
+    "get_vertex_head(idx: int) -> float via inspect",
+    "get_vertex_heads() -> npt.NDArray[np.float64] via inspect",
+    "get_vertex_render_depths() -> npt.NDArray[np.float64] via inspect",
+    "get_vertex_tag(idx: int) -> str via inspect",
+    "get_vertex_xyz(idx: int) -> tuple[float, float, float] via inspect",
+    "output_variable_mask(text: str) -> int via inspect",
+    "output_variable_text(mask: int) -> str via inspect",
+    "output_variables() -> tuple[str, ...] via inspect",
+    "prepare_for_edit() -> None via call",
+    "preview_surface_owners(rows: Sequence[int] | None = \u2026) -> dict[str, Any] via inspect",
+    "rainfall_weights(cell: int) -> tuple[int, np.ndarray, np.ndarray] via inspect",
+    "refinement_check() -> tuple[bool, str] via inspect",
+    "refinement_rows() -> tuple[npt.NDArray[np.int32], npt.NDArray[np.int32]] via inspect",
+    "remove_boundary_quality(index: int) -> None via call",
+    "remove_initial_bed_quality(index: int) -> None via call",
+    "remove_initial_quality(index: int) -> None via call",
+    "replace_node_coupling(node_idx: int, coupling_type: int, params: dict[str, object] | None = \u2026, authored: bool = \u2026) -> None via call",
+    "replace_surface_owners(rows: Sequence[int], expected_token: str) -> None via call",
+    "reset_edge_conveyance() -> None via call",
+    "reset_node_coupling(node_idx: int) -> None via call",
+    "set_auto_backend_cpu(enabled: bool = \u2026) -> None via call",
+    "set_boundary_quality(cell: int, edge: int, species: str, conc: float) -> None via call",
+    "set_edge_bc_concentrations(cell: int, edge: int, concentrations: Mapping[str, float]) -> None via call",
+    "set_edge_bc_flow(tri_idx: int, edge: int, flow: float) -> None via call",
+    "set_edge_bc_flow_tseries_name(tri_idx: int, edge: int, name: str) -> None via call",
+    "set_edge_bc_group(tri_idx: int, edge: int, group: str) -> None via call",
+    "set_edge_bc_head(tri_idx: int, edge: int, head: float) -> None via call",
+    "set_edge_bc_rating_curve_name(tri_idx: int, edge: int, name: str) -> None via call",
+    "set_edge_bc_slope(tri_idx: int, edge: int, slope: float) -> None via call",
+    "set_edge_bc_tseries_name(tri_idx: int, edge: int, name: str) -> None via call",
+    "set_edge_bc_type(tri_idx: int, edge: int, bc_type: SurfaceBoundaryType) -> None via call",
+    "set_edge_conveyance(tri: int, edge: int, conveyance: float) -> None via call",
+    "set_edge_wall_drag(tri_idx: int, edge: int, cw: float) -> None via call",
+    "set_flow_boundary(cell: int, edge: int, flow_m3_s: float, concentrations: Mapping[str, float] | None = \u2026) -> None via call",
+    "set_head_boundary(cell: int, edge: int, head_m: float, concentrations: Mapping[str, float] | None = \u2026) -> None via call",
+    "set_heat_source(cells: Any, heat_w: Any, source_id: str = \u2026, until_seconds: float | None = \u2026) -> None via call",
+    "set_initial_bed_quality(species: str, conc: float, tag: str | None = \u2026, cell: int | None = \u2026) -> None via call",
+    "set_initial_quality(species: str, conc: float, tag: str | None = \u2026, cell: int | None = \u2026) -> None via call",
+    "set_node_coupling_param(node_idx: int, key: str, value: object) -> None via call",
+    "set_node_coupling_type(node_idx: int, coupling_type: int) -> None via call",
+    "set_refinement(base: npt.ArrayLike, split: npt.ArrayLike) -> None via call",
+    "set_results_file(path: str) -> None via call",
+    "set_species_source(cells: Any, species_rates: Mapping[str, Any], source_id: str = \u2026, until_seconds: float | None = \u2026) -> None via call",
+    "set_triangle_init_depth(idx: int, depth: float) -> None via call",
+    "set_triangle_init_hgl(idx: int, hgl: float) -> None via call",
+    "set_triangle_init_velocity(idx: int, u: float, v: float) -> None via call",
+    "set_triangle_mannings(idx: int, n: float) -> None via call",
+    "set_triangle_tag(idx: int, tag: str) -> None via call",
+    "set_vertex_coupled_node(vertex_idx: int, node_name: str) -> None via call",
+    "set_vertex_coupling_area(vertex_idx: int, area: float) -> None via call",
+    "set_vertex_coupling_cd(vertex_idx: int, cd: float) -> None via call",
+    "set_vertex_tag(idx: int, tag: str) -> None via call",
+    "set_vertex_z(idx: int, z: float) -> None via call",
+    "set_vertex_z_bulk(z: Sequence[float] | npt.NDArray[np.float64]) -> None via call",
+    "set_water_source(cells: Any, flow_m3_s: Any) -> None via call",
+    "source_receipt(source_id: str = \u2026, cell: int = \u2026) -> SourceReceipt via inspect",
+    "species_ledger(species: str) -> dict[str, float] via inspect",
+    "validate_node_coupling(node_idx: int, coupling_type: int, params: dict[str, object] | None = \u2026, authored: bool = \u2026) -> None via call"
+   ],
+   "subviews": {
+    "infiltration": [
+     "infil_step",
+     "total_volume"
+    ],
+    "quality": [
+     "coverages",
+     "curb_lengths",
+     "loadings"
+    ],
+    "snow": [
+     "options"
+    ]
+   }
+  },
+  "surface2d.infiltration": {
+   "fields": [
+    "infil_step: float rw [s]",
+    "total_volume: float r [m3]"
+   ],
+   "methods": [
+    "authored_rows() -> list[dict[str, Any]] via inspect",
+    "cell(tri: int) -> Infil2DCell via inspect",
+    "cumulative() -> npt.NDArray[np.float64] via inspect",
+    "frozen_ground() -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64], npt.NDArray[np.float64]] via inspect",
+    "ownership(cell: int) -> tuple[int, int, int] via inspect",
+    "ownership_bulk() -> tuple[npt.NDArray[np.intc], npt.NDArray[np.intc], npt.NDArray[np.intc]] via inspect",
+    "rate() -> npt.NDArray[np.float64] via inspect",
+    "replace_authored_rows(records: Sequence[dict[str, Any]]) -> None via call",
+    "set_cell(tri: int, row: Infil2DRow | None) -> None via call",
+    "set_cells(tris: Sequence[int], row: Infil2DRow | None) -> None via call"
+   ],
+   "subviews": {
+    "defaults": []
+   }
+  },
+  "surface2d.infiltration.defaults": {
+   "fields": [],
+   "methods": [
+    "delete_item(key: str) -> None via call",
+    "get_item(key: str) -> Infil2DRow via inspect",
+    "items() -> list[tuple[str, Infil2DRow]] via inspect",
+    "set_item(key: str, value: Infil2DRow) -> None via call"
+   ]
+  },
+  "surface2d.quality": {
+   "fields": [
+    "coverages: tuple[SurfaceCoverage, ...] r",
+    "curb_lengths: tuple[SurfaceCurbLength, ...] r",
+    "loadings: tuple[SurfaceLoading, ...] r"
+   ],
+   "methods": [
+    "buildup(species: str) -> NDArray[np.float64] via inspect",
+    "remove_coverage(index: int) -> None via call",
+    "remove_curb_length(index: int) -> None via call",
+    "remove_loading(index: int) -> None via call",
+    "set_coverage(scope: CellScope, landuses: Mapping[str, float], tag: str = \u2026, cell: int = \u2026) -> None via call",
+    "set_curb_length(scope: CellScope, length: float, tag: str = \u2026, cell: int = \u2026) -> None via call",
+    "set_loading(scope: CellScope, species: str, value: float, tag: str = \u2026, cell: int = \u2026) -> None via call"
+   ]
+  },
+  "surface2d.snow": {
+   "fields": [
+    "options: dict[str, str | float] r"
+   ],
+   "methods": [
+    "apply_configuration(options: str = \u2026, defaults: str = \u2026, cells: str = \u2026) -> None via call",
+    "configuration() -> dict[str, str] via inspect",
+    "ledgers() -> list[dict[str, float]] via inspect",
+    "rows(section: str = \u2026) -> list[dict[str, str | float | int]] via inspect",
+    "states() -> list[dict[str, float | int]] via inspect"
+   ]
+  },
+  "surface_output": {
+   "construct": {
+    "args": [
+     "path"
+    ],
+    "via": "new"
+   },
+   "fields": [
+    "datasets: tuple[str, ...] r",
+    "path: str r"
+   ],
+   "methods": [
+    "attributes(path: str = \u2026) -> dict[str, str] via call",
+    "available() -> bool via call",
+    "close() -> None via call",
+    "read(path: str, selection: Any = \u2026) -> NDArray[Any] via call",
+    "shape(path: str) -> tuple[tuple[int, ...], np.dtype[Any]] via call",
+    "strings(path: str) -> tuple[str, ...] via call",
+    "unlimited_axes(path: str) -> tuple[int, ...] via call"
+   ]
+  },
+  "table": {
+   "collection": "tables",
+   "fields": [
+    "id: str r",
+    "index: int r",
+    "points: NDArray[Any] r",
+    "quantity: SeriesQuantity r",
+    "relative_info: tuple[int, float] r",
+    "solver: Solver r",
+    "vertices: NDArray[Any] r"
+   ],
+   "key": "Union[int, str]",
+   "methods": [
+    "add(when: Union[datetime, float], value: float) -> None via call",
+    "add_point(x: float, y: float) -> None via call",
+    "add_vertex(x: float, y: float, bulge: float = \u2026) -> None via call",
+    "clear() -> None via call",
+    "lookup(x: float) -> float via inspect",
+    "replace_points(points: Iterable[tuple[float, float]], relative_count: int = \u2026, anchor: float = \u2026, file_token: str | None = \u2026) -> None via call",
+    "set_relative_info(count: int, anchor: float) -> None via call",
+    "set_vertices(vertices: Iterable[tuple[float, ...]]) -> None via call",
+    "validate_points(points: Iterable[tuple[float, float]], relative_count: int = \u2026, anchor: float = \u2026) -> None via call"
+   ]
+  },
+  "tables": {
+   "element": "table",
+   "fields": [],
+   "methods": [
+    "add_curve(curve_id: str, curve_type: int = \u2026) -> Curve via call",
+    "add_timeseries(ts_id: str) -> TimeSeries via call",
+    "as_curve(key: Union[int, str]) -> Curve via inspect",
+    "as_timeseries(key: Union[int, str]) -> TimeSeries via inspect",
+    "get_id(idx: int) -> str via inspect",
+    "get_index(table_id: str) -> int via inspect",
+    "get_type(key: int | str) -> TableType via inspect",
+    "rename(key: Union[int, str], new_id: str) -> None via call",
+    "set_type(key: Union[int, str], kind: TableType | int) -> None via call"
+   ]
+  },
+  "term": {
+   "collection": "reactions.terms",
+   "fields": [
+    "expression: str rw",
+    "index: int r",
+    "name: str r"
+   ],
+   "key": "Union[int, str]",
+   "methods": []
+  },
+  "trace": {
+   "construct": {
+    "args": [
+     "nodes",
+     "links",
+     "options"
+    ],
+    "via": "new"
+   },
+   "fields": [
+    "averages: tuple[tuple[TraceNodeAverage, ...], tuple[TraceLinkAverage, ...]] r",
+    "info: TraceInfo r",
+    "link_ids: tuple[str, ...] r",
+    "node_ids: tuple[str, ...] r",
+    "topology: tuple[tuple[TraceNode, ...], tuple[TraceLink, ...]] r"
+   ],
+   "methods": [
+    "close() -> None via call",
+    "default_options() -> TraceOptions via inspect",
+    "estimate(seed: str | int, direction: TraceDirection = \u2026, progress: Callable[[float, str], bool | None] | None = \u2026) -> TraceResult via inspect",
+    "prepare(output_path: str | PathLike[str], cache_path: str | PathLike[str] | None = \u2026, fingerprint: str | None = \u2026, progress: Callable[[float, str], bool | None] | None = \u2026) -> None via call",
+    "prepare_live(output_path: str | PathLike[str], progress: Callable[[float, str], bool | None] | None = \u2026) -> None via call",
+    "set_averages(nodes: Iterable[TraceNodeAverage], links: Iterable[TraceLinkAverage], info: TraceInfo | None = \u2026) -> None via call"
+   ]
+  },
+  "transport": {
+   "fields": [
+    "boundaries: tuple[TransportRow, ...] r",
+    "conduit_dispersion: tuple[ConduitDispersion, ...] r",
+    "configured: bool r",
+    "detailed_output: str rw",
+    "dispersion_mode: TransportDispersionMode rw",
+    "dispersion_value: float rw [length2/s]",
+    "sources: tuple[TransportRow, ...] r",
+    "target_dx: float rw [length]"
+   ],
+   "methods": [
+    "preview_matrix(ignore_quality: bool | int, heat: bool | int, age: bool | int, ignore_2d: bool | int, surface_classes: tuple[bool | int, bool | int, bool | int, bool | int], groundwater: int = \u2026) -> dict[TransportDomain, dict[TransportClass, TransportCell]] via inspect",
+    "remove_boundary(index: int) -> None via call",
+    "remove_conduit_dispersion(index: int) -> None via call",
+    "remove_source(index: int) -> None via call",
+    "set_boundary(element: str, species: str, value: float = \u2026, timeseries: str | None = \u2026) -> None via call",
+    "set_conduit_dispersion(link_index: int, value: float) -> None via call",
+    "set_source(element: str, species: str, value: float = \u2026, timeseries: str | None = \u2026) -> None via call"
+   ]
+  },
+  "userflags": {
+   "fields": [],
+   "methods": [
+    "clear_value(obj_type: str, obj_name: str, flag_name: str) -> None via call",
+    "define(name: str, type: int, description: str = \u2026) -> None via call",
+    "definitions() -> list[UserFlagDef] via inspect",
+    "delete_item(key: str) -> None via call",
+    "get_item(key: str) -> Union[bool, int, float, str] via inspect",
+    "get_value(obj_type: str, obj_name: str, flag_name: str) -> Optional[str] via inspect",
+    "items() -> list[tuple[str, Union[bool, int, float, str]]] via inspect",
+    "set_item(key: str, value: Union[bool, int, float, str]) -> None via call",
+    "set_value(obj_type: str, obj_name: str, flag_name: str, value: str) -> None via call",
+    "undefine(name: str) -> None via call"
+   ]
+  },
+  "water_age": {
+   "fields": [
+    "enabled: bool r"
+   ],
+   "methods": [
+    "save(path: Union[str, PathLike[str]]) -> None via call"
+   ],
+   "subviews": {
+    "globals": [],
+    "node_overrides": []
+   }
+  },
+  "water_age.globals": {
+   "fields": [],
+   "methods": [
+    "get_item(key: Union[WaterAgeSource, int, str]) -> float via inspect",
+    "items() -> list[tuple[Union[WaterAgeSource, int, str], float]] via inspect",
+    "set_item(key: Union[WaterAgeSource, int, str], value: float) -> None via call"
+   ]
+  },
+  "water_age.node_overrides": {
+   "fields": [],
+   "methods": [
+    "get_item(key: int) -> WaterAgeOverride via inspect",
+    "items() -> list[tuple[int, WaterAgeOverride]] via inspect",
+    "remove(source: Union[WaterAgeSource, int, str], node: Union[int, str]) -> None via call",
+    "set(source: Union[WaterAgeSource, int, str], node: Union[int, str], hours: float) -> None via call"
+   ]
+  },
+  "xsect": {
+   "construct": {
+    "args": [
+     "shape",
+     "geom1",
+     "geom2",
+     "geom3",
+     "geom4",
+     "units"
+    ],
+    "via": "new"
+   },
+   "fields": [
+    "flow_units: str r",
+    "full_area: float r [area]",
+    "full_depth: float r [length]",
+    "full_hyd_radius: float r [length]",
+    "full_section_factor: float r [section_factor]",
+    "is_open: bool r",
+    "max_area: float r [area]",
+    "max_width: float r [length]",
+    "shape: XSectShape r",
+    "units: Literal['US', 'SI'] r"
+   ],
+   "methods": [
+    "area(depth: Sequence[float] | NDArray[np.float64]) -> NDArray[np.float64] via inspect",
+    "area_from_section_factor(sf: Sequence[float] | NDArray[np.float64]) -> NDArray[np.float64] via inspect",
+    "critical_depth(flow: Sequence[float] | NDArray[np.float64]) -> NDArray[np.float64] via inspect",
+    "depth_from_area(area: Sequence[float] | NDArray[np.float64]) -> NDArray[np.float64] via inspect",
+    "dsda(area: Sequence[float] | NDArray[np.float64]) -> NDArray[np.float64] via inspect",
+    "from_boundary(x: Union[float, Sequence[float], _Array], y: Union[float, Sequence[float], _Array], bulge: Union[float, Sequence[float], _Array] | None = \u2026, scale: float = \u2026, is_open: bool = \u2026, units: Literal['US', 'SI']) -> XSectionGeometry via inspect",
+    "from_curve(full_depth: float, curve_depths: Union[float, Sequence[float], _Array], curve_widths: Union[float, Sequence[float], _Array], units: Literal['US', 'SI']) -> XSectionGeometry via inspect",
+    "from_link(link: Any) -> XSectionGeometry via inspect",
+    "from_street(width: float, curb_height: float, slope: float, roughness: float, gutter_depression: float = \u2026, gutter_width: float = \u2026, sides: int = \u2026, back_width: float = \u2026, back_slope: float = \u2026, back_roughness: float = \u2026, units: Literal['US', 'SI']) -> XSectionGeometry via inspect",
+    "from_transect(stations: Union[float, Sequence[float], _Array], elevations: Union[float, Sequence[float], _Array], left_bank: float, right_bank: float, n_channel: float, n_left: float = \u2026, n_right: float = \u2026, length_factor: float = \u2026, units: Literal['US', 'SI']) -> XSectionGeometry via inspect",
+    "hyd_radius(depth: Sequence[float] | NDArray[np.float64]) -> NDArray[np.float64] via inspect",
+    "hyd_radius_from_area(area: Sequence[float] | NDArray[np.float64]) -> NDArray[np.float64] via inspect",
+    "section_factor(area: Sequence[float] | NDArray[np.float64]) -> NDArray[np.float64] via inspect",
+    "width(depth: Sequence[float] | NDArray[np.float64]) -> NDArray[np.float64] via inspect"
+   ]
+  }
+ }
+}

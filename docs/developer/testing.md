@@ -22,6 +22,8 @@ tests/
     test_dispatch_contract.py   # hand-kept lists (standalone targets, refused solver members) match
                                 #   the catalog; renamed paths still resolve
     test_docs_inventory.py      # tool, action, prompt, skill and setting lists in the docs match the code
+    test_describe_snapshot.py   # describe() matches data/describe_snapshot.json; the docs were
+                                #   checked against the engine's catalog revision
     test_open_modes.py          # .gpkg projects and partial opens
     test_scenario.py            # scenarios, revisions and patches of a project
     test_workflows.py           # open/run/report/timeseries/compare/export/save/session/edit/call
@@ -51,6 +53,15 @@ async def test_flooding(tools, inp_path):
 pytest tests/unit -q                  # full suite (needs the compiled engine)
 pytest tests/unit -q -k "not gym"     # without the gym extra
 ```
+
+CI builds the engine at the commit pinned in `.github/workflows/unit_testing.yml`.
+After moving that pin, run `python scripts/describe_snapshot.py --write` and review
+the diff of `tests/unit/data/describe_snapshot.json`: it is what clients gained and
+lost. If the engine's catalog revision rose, check the docs, skills and prompts for
+renamed paths, then raise `DOCS_CATALOG_REVISION` in `openswmm_mcp/catalog.py`.
+Every Monday, `.github/workflows/engine_tip.yml` runs the same comparison and the
+unit tests against the tip of the engine's `swmm6_rel` branch, so a coming change
+shows up before the pin moves.
 
 
 ## Coverage means dispatch, not every numerical scenario

@@ -40,6 +40,12 @@ if getattr(_engine_catalog, "revision", lambda: 1)() < MIN_CATALOG_REVISION:  # 
         "installed openswmm is older. Upgrade or rebuild the openswmm package."
     )
 
+#: Engine catalog revision the docs, skills and prompts were last checked against. The
+#: engine raises its revision when it renames or removes a catalog path, so a newer one
+#: means they may name old paths: ``tests/unit/test_describe_snapshot.py`` fails until
+#: they are reviewed and this is raised.
+DOCS_CATALOG_REVISION = 2
+
 #: Catalog schema that gives every method an ``effect``; ``inspect`` and ``call`` divide on it.
 MIN_CATALOG_SCHEMA = 2
 if _engine_catalog.load().get("schema", 1) < MIN_CATALOG_SCHEMA:  # pragma: no cover

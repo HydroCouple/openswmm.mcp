@@ -1,0 +1,105 @@
+name: Engine tip
+
+# Once a week, run the unit tests against the tip of the engine's swmm6_rel branch
+# instead of the pinned engine commit in unit_testing.yml, and compare describe()
+# with tests/unit/data/describe_snapshot.json. Advisory: no other workflow depends
+# on it. A red snapshot step means the engine's surface moved past the pin (the log
+# lists what clients gained and lost, and warns when the catalog revision is newer
+# than the docs were written for); a red test step means the next pin move breaks
+# something here. Nothing is wrong with the published package either way.
+
+on:
+  schedule:
+    - cron: "43 6 * * 1" # Mondays, 06:43 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tip:
+    name: Unit tests and describe() vs engine swmm6_rel
+    runs-on: ubuntu-latest
+    env:
+      VCPKG_ROOT: ${{ github.workspace }}/.ci/vcpkg
+      VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/.ci/vcpkg-cache,readwrite"
+      CMAKE_BUILD_PARALLEL_LEVEL: "2"
+      OMP_NUM_THREADS: "1"
+      OPENSWMM_2D_BACKEND: cpu
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Checkout engine tip
+        uses: actions/checkout@v5
+        with:
+          repository: HydroCouple/openswmm.engine
+          ref: swmm6_rel
+          path: .ci/openswmm.engine
+
+      # The same gymnasium and vcpkg as unit_testing.yml, so only the engine moves.
+      - name: Checkout openswmm.gymnasium
+        uses: actions/checkout@v5
+        with:
+          repository: HydroCouple/openswmm.gymnasium
+          ref: 97dd49678eaa5e83223fc869b0299a9a84027870
+          path: .ci/openswmm.gymnasium
+
+      - name: Checkout vcpkg
+        uses: actions/checkout@v5
+        with:
+          repository: microsoft/vcpkg
+          ref: 9e593bb18ea69cc5095e012465dcd675a822ed0d
+          path: .ci/vcpkg
+
+      - name: Name the engine commits
+        run: |
+          pin=$(grep -A4 'name: Checkout engine$' .github/workflows/unit_testing.yml | sed -n 's/.*ref: *//p')
+          tip=$(git -C .ci/openswmm.engine rev-parse HEAD)
+          echo "Engine pinned at \`${pin:0:8}\` in unit_testing.yml, tip at \`${tip:0:8}\`" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Prepare native dependency cache
+        run: mkdir -p .ci/vcpkg-cache
+
+      - name: Cache native dependencies
+        uses: actions/cache@v4
+        with:
+          path: .ci/vcpkg-cache
+          key: vcpkg-${{ runner.os }}-${{ runner.arch }}-9e593bb18ea69cc5095e012465dcd675a822ed0d-2d-geopackage
+
+      - name: Bootstrap vcpkg
+        run: ./.ci/vcpkg/bootstrap-vcpkg.sh -disableMetrics
+
+      - name: Install engine from source
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "scikit-build-core>=0.11" "Cython>=3.0.12" \
+            "cmake>=4.3" ninja "numpy>=1.21"
+          python -m pip install --no-build-isolation ./.ci/openswmm.engine/python \
+            --config-settings=cmake.define.VCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON \
+            --config-settings=cmake.define.VCPKG_MANIFEST_FEATURES="2d;geopackage" \
+            --config-settings=cmake.define.OPENSWMM_BUILD_2D=ON \
+            --config-settings=cmake.define.OPENSWMM_WITH_HDF5=ON \
+            --config-settings=cmake.define.OPENSWMM_WITH_GEOPACKAGE=ON \
+            --config-settings=cmake.define.OPENSWMM_BUILD_GPU_PLUGIN=OFF
+
+      - name: Install package + dev extras
+        run: |
+          pip install "./.ci/openswmm.gymnasium[spec,sampling]"
+          pip install -e ".[dev,ledger]"
+          python -m pip check
+
+      # Every step reports, also when an earlier one found drift.
+      - name: Catalog revision and describe() vs the snapshot
+        run: python scripts/describe_snapshot.py --check
+
+      - name: Unit tests on the engine tip
+        if: ${{ !cancelled() }}
+        run: >-
+          pytest tests/unit/ -q
+          --deselect tests/unit/test_describe_snapshot.py::test_describe_matches_snapshot
