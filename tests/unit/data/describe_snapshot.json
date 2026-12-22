@@ -600,6 +600,41 @@
    "TABULAR_DEPTH": 3,
    "TABULAR_HEAD": 2
   },
+  "ParticleBalanceTerm": {
+   "ACTIVE": 1,
+   "DECAYED": 5,
+   "EXITED_1D": 4,
+   "EXITED_BOUNDARY": 3,
+   "EXPIRED": 6,
+   "RELEASED": 0,
+   "STRANDED": 2
+  },
+  "ParticleDispersion": {
+   "CONSTANT": 0,
+   "EDDY_VISCOSITY": 2,
+   "ELDER": 1,
+   "FISCHER": 3
+  },
+  "ParticleRelease": {
+   "CONSTANT": 1,
+   "PULSE": 0
+  },
+  "ParticleSourceKind": {
+   "CELL": 3,
+   "POINT": 0,
+   "POLYGON": 4,
+   "SEGMENT": 1,
+   "TRIANGLE": 2
+  },
+  "ParticleState": {
+   "ACTIVE": 1,
+   "EXITED_1D": 4,
+   "EXITED_BOUNDARY": 3,
+   "EXPIRED": 5,
+   "PENDING": 0,
+   "STRANDED": 2,
+   "UNPLACED": 6
+  },
   "PatternType": {
    "DAILY": 1,
    "HOURLY": 2,
@@ -1018,6 +1053,12 @@
    "output": [
     "path"
    ],
+   "particle_trace": [
+    "path"
+   ],
+   "particle_tracker": [
+    "results_path"
+   ],
    "refinement_forest": [
     "x",
     "y",
@@ -1397,17 +1438,20 @@
     "begin() -> None via call",
     "close() -> None via call",
     "commit() -> None via call",
+    "control_actions(sim_id: str) -> List[ControlAction] via call",
     "create_observed_series(name: str, variable: str, obj_type: str = \u2026, obj_id: str = \u2026, source: str = \u2026, units: str = \u2026) -> int via call",
     "object_counts(sim_id: str) -> Dict[str, int] via call",
     "observed_series_count() -> int via call",
     "observed_value_count(series_id: int) -> int via call",
     "query_double(sql: str) -> float via call",
     "query_int(sql: str) -> int via call",
+    "query_text(sql: str) -> str via call",
     "read_observed_values(series_id: int) -> Tuple[List[str], npt.NDArray[np.float64]] via call",
     "read_result_ts(sim_id: str, obj_type: str, obj_id: str, variable: str) -> Tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]] via call",
     "read_summary(sim_id: str, obj_type: str, obj_id: str, variable: str) -> float via call",
     "result_ts_count(sim_id: str, obj_type: str, obj_id: str, variable: str) -> int via call",
     "rollback() -> None via call",
+    "run_events(sim_id: str) -> List[RunEvent] via call",
     "simulation_count() -> int via call",
     "simulation_ids() -> List[str] via call",
     "topology_edge_count(sim_id: str) -> int via call",
@@ -2362,6 +2406,65 @@
     "lat_inflow"
    ]
   },
+  "particle_trace": {
+   "construct": {
+    "args": [
+     "path"
+    ],
+    "via": "new"
+   },
+   "fields": [
+    "info: ParticleTraceInfo r",
+    "path: str r",
+    "released: tuple[ReleaseTotal, ...] r",
+    "result_frames: NDArray[np.int32] r",
+    "schedule: ParticleSchedule r",
+    "settings: ParticleSettings r",
+    "sources: tuple[ParticleSource, ...] r",
+    "targets: tuple[ArrivalTarget, ...] r",
+    "times_days: NDArray[np.float64] r"
+   ],
+   "methods": [
+    "arrivals(target: int) -> tuple[NDArray[np.float32], NDArray[np.float32] | None] via call",
+    "balance() -> NDArray[np.float64] via call",
+    "boundary_exits() -> tuple[BoundaryExit, ...] via call",
+    "close() -> None via call",
+    "concentration(frame: int) -> NDArray[np.float32] via call",
+    "coupling_exits() -> tuple[CouplingExit, ...] via call",
+    "frame_size(frame: int) -> int via call",
+    "read_frame(frame: int) -> ParticleFrame via call"
+   ]
+  },
+  "particle_tracker": {
+   "construct": {
+    "args": [
+     "results_path"
+    ],
+    "via": "new"
+   },
+   "fields": [
+    "info: ParticleResultsInfo r",
+    "path: str r",
+    "run_info: ParticleRunInfo | None r",
+    "schedule: ParticleSchedule rw",
+    "settings: ParticleSettings rw",
+    "sources: tuple[ParticleSource, ...] r",
+    "targets: tuple[ArrivalTarget, ...] r"
+   ],
+   "methods": [
+    "add_source(source: ParticleSource) -> None via call",
+    "add_target(name: str, cells: Iterable[int]) -> None via call",
+    "available() -> bool via inspect",
+    "clear_sources() -> None via call",
+    "clear_targets() -> None via call",
+    "close() -> None via call",
+    "default_path(results_path: str | PathLike[str]) -> str via call",
+    "default_schedule() -> ParticleSchedule via inspect",
+    "default_settings() -> ParticleSettings via inspect",
+    "locate(x: float, y: float) -> tuple[int, int] via inspect",
+    "run(output_path: str | PathLike[str] | None = \u2026, progress: Callable[[float, str], Any] | None = \u2026) -> ParticleRunInfo via call"
+   ]
+  },
   "passive_exchange": {
    "fields": [],
    "methods": [
@@ -2686,6 +2789,7 @@
     "set_phase_callback(callback: Callable[[int, float, float], None] | None) -> None via call",
     "set_progress_callback(callback: Optional[Callable[[float], Optional[bool]]]) -> None via call",
     "set_run_actor(author: str, agent_session: Optional[str] = \u2026, app: Optional[str] = \u2026) -> None via call",
+    "set_run_controller(name: str, version: Optional[str] = \u2026, digest: Optional[str] = \u2026, uri: Optional[str] = \u2026) -> None via call",
     "set_run_writers(output_writer: str, report_writer: Optional[str] = \u2026, path: Optional[Union[str, PathLike[str]]] = \u2026) -> None via call",
     "set_step_begin_callback(callback: Optional[Callable[[float, float], None]]) -> None via call",
     "set_step_end_callback(callback: Optional[Callable[[float, float], None]]) -> None via call",

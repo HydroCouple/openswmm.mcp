@@ -68,6 +68,8 @@ _BY_ACTION = {
         "patch_text": "read",
         "run_revision": "read",
         "journal_draft": "read",
+        "journal": "read",
+        "attachments": "read",
         "patch_create": "file",
         "check_patch": "file",
         "apply_patch": "file",

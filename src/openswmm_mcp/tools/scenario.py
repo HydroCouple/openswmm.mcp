@@ -3,8 +3,8 @@
 The engine's ``History`` is kept out of its catalog, so this tool calls it directly. Each
 action has the effect ``openswmm_mcp.journal`` records for it. An action that only reads
 leaves the project as it is and says when the session holds edits the project does not;
-every other action first saves those edits. After ``switch``, ``revert`` and an applied
-patch the working copy is another model, so the session opens it.
+every other action first saves those edits. After ``switch``, ``revert``, an applied patch,
+a merge and an update the working copy can be another model, so the session opens it.
 
 The engine can also *park* uncommitted edits on a switch, as a revision no scenario points at.
 That is not offered: neither ``switch`` nor ``log`` gives the parked revision's id, so nobody
@@ -40,12 +40,22 @@ _NEEDS = {
     "patch_create": ("path",),
     "check_patch": ("path",),
     "apply_patch": ("path",),
+    "resolve": ("resolutions",),
+    "attach": ("name", "content"),
 }
-_REPLACES_MODEL = ("switch", "revert", "apply_patch")
+_REPLACES_MODEL = (
+    "switch",
+    "revert",
+    "apply_patch",
+    "merge",
+    "resolve",
+    "update_from",
+    "update_undo",
+)
 
 
 def _answers(resolutions: dict[str, Any] | None) -> dict[int, Any] | None:
-    """JSON answers to a patch's conflicts as the engine takes them."""
+    """JSON answers to a patch's or a merge's conflicts as the engine takes them."""
     if resolutions is None:
         return None
     try:
@@ -53,7 +63,25 @@ def _answers(resolutions: dict[str, Any] | None) -> dict[int, Any] | None:
     except ValueError:
         raise ToolError(
             f"[{ErrorCode.VALIDATION_ERROR}] resolutions are keyed by change number, as "
-            f"check_patch lists them; got {sorted(resolutions)}."
+            f"check_patch lists them (a merge's by conflict seq); got {sorted(resolutions)}."
+        ) from None
+
+
+def _update_answers(resolutions: dict[str, Any] | None) -> dict[tuple[str, int], Any] | None:
+    """JSON answers to an update's conflicts: each key is "<scenario>:<change index>"."""
+    if resolutions is None:
+        return None
+    try:
+        return {
+            (key.rpartition(":")[0], int(key.rpartition(":")[2])): (
+                tuple(value) if isinstance(value, list) else value
+            )
+            for key, value in resolutions.items()
+        }
+    except ValueError:
+        raise ToolError(
+            f"[{ErrorCode.VALIDATION_ERROR}] an update's resolutions are keyed by "
+            f'"<scenario>:<change index>", as its dry run lists them; got {sorted(resolutions)}.'
         ) from None
 
 
@@ -68,6 +96,8 @@ async def scenario(
         "patch_text",
         "run_revision",
         "journal_draft",
+        "journal",
+        "attachments",
         "enable",
         "adopt",
         "commit",
@@ -81,6 +111,11 @@ async def scenario(
         "patch_create",
         "check_patch",
         "apply_patch",
+        "merge",
+        "resolve",
+        "update_from",
+        "update_undo",
+        "attach",
     ],
     ref: str | None = None,
     to_ref: str | None = None,
@@ -90,9 +125,15 @@ async def scenario(
     kinds: list[str] | None = None,
     ids: list[str] | None = None,
     on_dirty: Literal["refuse", "discard"] = "refuse",
-    mode: Literal["strict", "interactive", "force"] = "strict",
+    mode: Literal["strict", "interactive", "three_way", "force"] = "strict",
     reverse: bool = False,
     resolutions: dict[str, Any] | None = None,
+    content: str | None = None,
+    targets: list[str] | None = None,
+    revisions: list[str] | None = None,
+    method: Literal["rebase", "merge"] = "rebase",
+    include_children: bool = False,
+    dry_run: bool = False,
     offset: int = 0,
     limit: int = 200,
 ) -> dict:
@@ -100,26 +141,44 @@ async def scenario(
     milestone, revision (id or its first 4+ characters) or run.
 
     Read: status; log(ref); refs; compare and patch_text(ref, to_ref; default: last commit to
-    saved model); run_revision(ref); journal_draft, a commit message.
+    saved model); run_revision(ref); journal_draft, a commit message; journal(ref), its
+    entries; attachments(ref, name).
     Change: commit(message); create(name, ref); switch(ref, on_dirty); revert(ref);
     tag(name, ref); journal_append(message, kinds, ids), journal_undo, journal_redo; enable;
-    adopt, for runs of older files.
+    adopt, for runs of older files; attach(name, content, ref) keeps text with a revision.
     Patches: patch_create(path, ref, to_ref, kinds, ids); check_patch(path); apply_patch(path;
-    message commits it; "interactive" takes resolutions {"<change>": "keep", "take" or
-    ["value", x]}).
-    Changes first save the session's edits to the project; switch, revert and apply_patch
-    reopen the session.
+    message commits it; "interactive" and "three_way" take resolutions {"<change>": "keep",
+    "take" or ["value", x]}).
+    Combine: merge(ref) merges ref into the model three ways (no ref: the merge in progress);
+    resolve(resolutions {"<conflict seq>": "ours", "theirs" or ["value", x]}); then commit.
+    update_from(ref="Baseline", targets, method, revisions, include_children, dry_run) carries
+    ref's revisions into the scenarios built on it; its resolutions are {"<scenario>:<change
+    index>": "scenario", "source" or ["value", x]}. update_undo(ref: an update's batch).
+    Changes first save the session's edits to the project; switch, revert, apply_patch, merge,
+    resolve and the updates reopen the session when its model changed.
     """
     session = await get_session(ctx, session_id)
     session.require_full("use its history")
-    given = {"ref": ref, "name": name, "message": message, "path": path}
+    given = {"ref": ref, "name": name, "message": message, "path": path} | {
+        "resolutions": resolutions,
+        "content": content,
+    }
     missing = [key for key in _NEEDS.get(action, ()) if not given[key]]
     if missing:
         raise ToolError(f"[{ErrorCode.VALIDATION_ERROR}] {action} needs {', '.join(missing)}.")
+    if not hasattr(History, action):
+        raise ToolError(
+            f"[{ErrorCode.NOT_SUPPORTED}] This openswmm engine's history has no {action}; "
+            "it needs a newer engine."
+        )
     file = str(resolve_path(path, str(get_session_manager(ctx).working_dir))) if path else None
     who = provenance.run_actor(ACTIVE.get())
-    reads = effect_of("scenario", {"action": action}) == "read"
-    patch = {"mode": mode, "reverse": reverse, "resolutions": _answers(resolutions)}
+    # merge without a ref only reports the merge in progress, which saving edits would stop.
+    reads = effect_of("scenario", {"action": action}) == "read" or (action == "merge" and not ref)
+    replaces = action in _REPLACES_MODEL and not reads and not dry_run
+
+    def _patch() -> dict[str, Any]:
+        return {"mode": mode, "reverse": reverse, "resolutions": _answers(resolutions)}
 
     def _listed(items: list[Any]) -> dict[str, Any]:
         page, after = cat.page(items, offset, limit)
@@ -140,6 +199,43 @@ async def scenario(
         revision = h.commit(message, *who)
         return {"revision_id": revision, "changed": revision != base}
 
+    def _merged(merge: Any) -> dict[str, Any]:
+        if merge is None:
+            return {"merge": None}  # ref is already part of the model's history
+        report = merge.report
+        out = cat.to_json(merge._replace(conflicts=[], report=None))
+        out["conflicts"] = _listed(merge.conflicts)
+        out["report"] = report and cat.to_json(report._replace(changes=len(report.changes)))
+        return {"merge": out}
+
+    def _resolve(h: History) -> dict[str, Any]:
+        merge = None
+        for seq, choice in sorted((_answers(resolutions) or {}).items()):
+            merge = h.resolve(seq, choice)
+        return _merged(merge)
+
+    def _update(h: History) -> dict[str, Any]:
+        result = h.update_from(
+            ref or "Baseline",
+            targets,
+            method=method,
+            revisions=revisions,
+            include_children=include_children,
+            dry_run=dry_run,
+            message=message,
+            resolutions=_update_answers(resolutions),
+            **_actor(who),
+        )
+        scenarios = []
+        for one in result.scenarios:
+            changes = [c._asdict() | {"index": i} for i, c in enumerate(one.changes)]
+            scenarios.append(cat.to_json(one._replace(changes=[])) | {"changes": _listed(changes)})
+        return {"batch": result.batch, "scenarios": scenarios}
+
+    def _journal(h: History) -> dict[str, Any]:
+        # The engine takes a revision id here; any ref names one through its log.
+        return _listed(h.journal(h.log(ref)[0].revision_id if ref else None))
+
     def _append(h: History) -> None:
         kind = kinds[0] if kinds else "object"
         objects = [{"kind": kind, "id": i} for i in ids] if ids else None
@@ -153,6 +249,8 @@ async def scenario(
         "patch_text": _text,
         "run_revision": lambda h: {"revision_id": h.run_revision(ref)},
         "journal_draft": lambda h: {"message": h.journal_draft()},
+        "journal": _journal,
+        "attachments": lambda h: _listed(h.attachments(ref, name)),
         "enable": lambda h: h.enable(),
         "adopt": lambda h: {"revisions": h.adopt()},
         "commit": _commit,
@@ -164,14 +262,19 @@ async def scenario(
         "journal_undo": lambda h: {"entry": h.journal_undo(session_id)},
         "journal_redo": lambda h: {"entry": h.journal_redo(session_id)},
         "patch_create": lambda h: h.patch_create(file, ref, to_ref, kinds, ids, message, *who),
-        "check_patch": lambda h: _report(h.check_patch(file, **patch)),
+        "check_patch": lambda h: _report(h.check_patch(file, **_patch())),
         "apply_patch": lambda h: _report(
-            h.apply_patch(file, commit=bool(message), message=message, **_actor(who), **patch)
+            h.apply_patch(file, commit=bool(message), message=message, **_actor(who), **_patch())
         ),
+        "merge": lambda h: _merged(h.merge(ref)),
+        "resolve": _resolve,
+        "update_from": _update,
+        "update_undo": lambda h: h.update_undo(ref),
+        "attach": lambda h: h.attach(name, content, who[0], ref, *who[1:]),
     }
 
     def _run() -> dict[str, Any]:
-        if action in _REPLACES_MODEL and session.state in ("STARTED", "RUNNING"):
+        if replaces and session.state in ("STARTED", "RUNNING"):
             raise ToolError(
                 f"[{ErrorCode.INVALID_STATE}] {action} replaces the model of a running "
                 "simulation; run it to the end or session(action='reset') first."
@@ -186,7 +289,7 @@ async def scenario(
             out["path"] = file
         out |= result or {}
         out["status"] = status
-        if action in _REPLACES_MODEL and status["model_hash"] != session.project_hash:
+        if replaces and status["model_hash"] != session.project_hash:
             out["model"] = open_project(session)
         if session.unsaved:
             out["unsaved_edits"] = True  # made in this session, and not in the project yet

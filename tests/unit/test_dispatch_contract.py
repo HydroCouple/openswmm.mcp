@@ -32,6 +32,7 @@ SOLVER_CALLABLE = {
     "set_frozen_ground",
     "set_phase_callback",  # refused for its Python callback
     "set_run_actor",
+    "set_run_controller",
     "write",
     "write_compat",
     "write_geopackage",

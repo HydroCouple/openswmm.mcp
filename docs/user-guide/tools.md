@@ -109,6 +109,8 @@ that session. The [scenario-management skill](resources.md) walks through it.
 | `patch_text` | `ref`, `to_ref`, `kinds`, `ids` | The same differences as patch text |
 | `run_revision` | `ref` (a run) | The revision a run was made from |
 | `journal_draft` | | A commit message drafted from the edit journal |
+| `journal` | `ref` | The journal's entries one by one: a revision's, or without `ref` the uncommitted ones |
+| `attachments` | `ref`, `name` | Text kept with a revision, such as a map view; `name` picks one kind |
 | `commit` | `message` | Record the model as a revision; `changed` is false when there was nothing to record |
 | `create` | `name`, `ref`, `message` | Start a scenario |
 | `switch` | `ref`, `on_dirty` | Make a revision the model; `refuse` (the default) or `discard` uncommitted edits |
@@ -119,13 +121,31 @@ that session. The [scenario-management skill](resources.md) walks through it.
 | `patch_create` | `path`, `ref`, `to_ref`, `kinds`, `ids` | Write a `.swmmpatch` file |
 | `check_patch` | `path`, `mode`, `reverse`, `resolutions` | Report what applying it would do |
 | `apply_patch` | the same, and `message` | Apply it, and commit it when `message` is given |
+| `merge` | `ref` | Combine another revision into the model, three ways; without `ref`, the merge in progress |
+| `resolve` | `resolutions` | Answer conflicts of the merge; the last answer writes the combined model |
+| `update_from` | `ref`, `targets`, `method`, `revisions`, `include_children`, `dry_run`, `message`, `resolutions` | Carry a scenario's new revisions into the scenarios built on it |
+| `update_undo` | `ref` (a batch) | Put the scenarios of an update back where it found them |
+| `attach` | `name`, `content`, `ref` | Keep text with a revision under a kind, replacing what it had |
 
 - `ref` names a scenario, a milestone, a revision (its id or first four or more characters)
   or a run.
 - The session's edits are in memory. Every action from `commit` down first saves them to
   the project; the others leave the file as it is and return `"unsaved_edits": true`.
-- `switch`, `revert` and `apply_patch` give the session another model, so it is reopened
-  and its results are gone. They are refused while a simulation is running.
+- `switch`, `revert`, `apply_patch`, `merge`, `resolve`, `update_from` and `update_undo`
+  can give the session another model; it is then reopened and its results are gone. They
+  are refused while a simulation is running, but for a `dry_run` and a `merge` without `ref`.
+- **Merging.** `merge(ref)` takes every change only one side made since the common
+  ancestor and returns the rest as `conflicts`, each with a `seq`. Answer them with
+  `resolve` and `{"<seq>": "ours"}`, `"theirs"` or `["value", x]`. Once none is open the
+  combined model is the working copy, and `commit` records it as a merge. To give a merge
+  up, `switch` to the current scenario with `on_dirty="discard"`.
+- **Updating scenarios.** `update_from` gives each scenario built on `ref` (default
+  `Baseline`) one new revision holding the source's changes and its own, by `method`
+  `"rebase"` (the default) or `"merge"`. `targets` names the scenarios, `revisions` only
+  some of the source's, and `include_children` also updates what is built on them. Run it
+  with `dry_run` first: each scenario's `changes` carry an `index`, and a conflict is
+  answered with `{"<scenario>:<index>": "scenario"}`, `"source"` or `["value", x]`. The
+  result's `batch` is what `update_undo` takes back.
 - When another program saved the project after the session read it, saving is refused with
   `STALE_OBJECT` rather than undoing that program's change.
 - A commit's author is the server's operating-system user, with the journal as its agent

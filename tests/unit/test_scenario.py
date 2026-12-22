@@ -85,6 +85,9 @@ async def test_a_scenario_from_edit_to_patch_to_provenance(tools, project, outpu
     patch = await scenario("patch_create", path="deeper.swmmpatch", ref=main, to_ref="deeper")
     text = (await scenario("patch_text", ref=main, to_ref="deeper"))["text"]
     assert "J1" in text and (output_dir / "deeper.swmmpatch").is_file()
+    # Against its own from revision, which this project's history holds.
+    own = await scenario("check_patch", path=patch["path"], mode="three_way")
+    assert (own["clean"], own["conflicts"]) == (1, 0)
     await tools("open_model", path=str(other), session_id="o")
     check = await scenario("check_patch", "o", path=patch["path"])
     assert (check["clean"], check["conflicts"], check["applied"]) == (1, 0, False)
@@ -113,6 +116,96 @@ async def test_reverting_a_commit_gives_the_session_the_old_model(tools, project
     assert undone["model"] and await _depth(tools) == before
     log = await tools("scenario", session_id="p", action="log")
     assert log["total"] >= 3
+
+
+async def test_merging_a_scenario_and_answering_its_conflict(tools, project):
+    """Both scenarios deepen J1, one also J2: J2 merges by itself, J1 needs an answer."""
+
+    async def scenario(action, **arguments) -> dict:
+        return await tools("scenario", session_id="p", action=action, **arguments)
+
+    before = await _depth(tools)
+    main = (await scenario("commit", message="Base"))["status"]["scenario"]
+    await scenario("create", name="deeper")
+    await scenario("switch", ref="deeper")
+    await _deepen(tools, before + 2)
+    await _deepen(tools, 3.0, node="J2")
+    await scenario("commit", message="Deepen J1 by 2, J2 to 3")
+    await scenario("switch", ref=main)
+    await _deepen(tools, before + 1)
+    await scenario("commit", message="Deepen J1 by 1")
+
+    started = (await scenario("merge", ref="deeper"))["merge"]
+    assert (started["open"], started["written"], started["refused"]) == (1, False, "conflict")
+    (conflict,) = started["conflicts"]["items"]
+    assert (conflict["object_id"], conflict["column_name"]) == ("J1", "max_depth")
+    assert (float(conflict["ours"]), float(conflict["theirs"])) == (before + 1, before + 2)
+    assert (await scenario("merge"))["merge"]["open"] == 1  # the merge in progress
+    assert await _depth(tools) == before + 1  # nothing is written while a conflict is open
+
+    answered = await scenario("resolve", resolutions={str(conflict["seq"]): "theirs"})
+    assert (answered["merge"]["open"], answered["merge"]["written"]) == (0, True)
+    assert answered["model"]["counts"]  # the session holds the combined model
+    assert (await _depth(tools), await _depth(tools, node="J2")) == (before + 2, 3.0)
+    done = await scenario("commit", message="Take deeper")
+    assert done["changed"] and (await scenario("log"))["items"][0]["kind"] == "merge"
+    assert (await scenario("merge", ref="deeper"))["merge"] is None  # nothing left to combine
+
+
+async def test_updating_scenarios_from_their_source_and_undoing_it(tools, project):
+    async def scenario(action, **arguments) -> dict:
+        return await tools("scenario", session_id="p", action=action, **arguments)
+
+    before = await _depth(tools)
+    main = (await scenario("commit", message="Base"))["status"]["scenario"]
+    await scenario("create", name="alt")
+    await scenario("switch", ref="alt")
+    await _deepen(tools, 3.0, node="J2")
+    await scenario("commit", message="Deepen J2")
+    await scenario("switch", ref=main)
+    await _deepen(tools, before + 1)
+    await scenario("commit", message="Deepen J1")
+
+    planned = await scenario("update_from", ref=main, dry_run=True)
+    (alt,) = planned["scenarios"]
+    assert (alt["name"], alt["outcome"], planned["batch"]) == ("alt", "clean", None)
+    assert [c["index"] for c in alt["changes"]["items"]] == list(range(alt["changes"]["total"]))
+
+    updated = await scenario("update_from", ref=main, targets=["alt"])
+    assert updated["batch"].startswith("update:") and updated["scenarios"][0]["revision_id"]
+    await scenario("switch", ref="alt")
+    assert (await _depth(tools), await _depth(tools, node="J2")) == (before + 1, 3.0)
+
+    await scenario("switch", ref=main)
+    await scenario("update_undo", ref=updated["batch"])
+    await scenario("switch", ref="alt")
+    assert (await _depth(tools), await _depth(tools, node="J2")) == (before, 3.0)
+    with pytest.raises(ToolError, match=r'keyed by "<scenario>:<change index>"'):
+        await scenario("update_from", ref=main, resolutions={"alt": "source"})
+
+
+async def test_attachments_and_journal_entries_of_a_revision(tools, project):
+    async def scenario(action, **arguments) -> dict:
+        return await tools("scenario", session_id="p", action=action, **arguments)
+
+    await scenario("commit", message="Base")
+    await scenario("attach", name="view", content='{"zoom": 3}')
+    await scenario("attach", name="view", content='{"zoom": 4}')  # replaces the first
+    (view,) = (await scenario("attachments"))["items"]
+    assert (view["kind"], view["content"]) == ("view", '{"zoom": 4}')
+    assert view["actor"] == getpass.getuser()
+    assert (await scenario("attachments", name="notes"))["total"] == 0
+    with pytest.raises(ToolError, match="attach needs content"):
+        await scenario("attach", name="view")
+
+    await _deepen(tools, 9.0)
+    await scenario("journal_append", message="Deepened J1", kinds=["node"], ids=["J1"])
+    (entry,) = (await scenario("journal"))["items"]  # not in a revision yet
+    assert entry["description"] == "Deepened J1" and entry["revision_id"] is None
+    done = await scenario("commit", message="Deepen J1")
+    assert (await scenario("journal"))["total"] == 0
+    (kept,) = (await scenario("journal", ref=done["status"]["scenario"]))["items"]
+    assert kept["revision_id"] == done["revision_id"]
 
 
 async def test_structural_edits_are_committed_too(tools, project):

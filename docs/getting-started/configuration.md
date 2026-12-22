@@ -25,7 +25,7 @@ file, or in the Claude Code MCP server configuration.
 
 ## Tool sets
 
-The default `core` set is 16 tools, about 16k characters of definitions.
+The default `core` set is 16 tools, about 19k characters of definitions.
 `core,gym` adds the five `gym_*` tools (about 21k characters in all) and needs
 the `gym` extra (`pip install 'openswmm.mcp[gym]'`); if the extra is missing,
 the server refuses to start and names it.

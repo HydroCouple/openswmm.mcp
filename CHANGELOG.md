@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 A clean break from the v1 tool surface. v1 registered 663 tools (about 143k
 tokens of definitions), more than MCP clients such as Claude Desktop load.
-v2 registers 16 core tools (about 16k characters) that reach every property
+v2 registers 16 core tools (about 19k characters) that reach every property
 and method of the engine's Python API through the engine catalog.
 `docs/user-guide/tools.md` maps every v1 namespace to its v2 tool. The package
 version is now `0.2.0.dev0`.
@@ -31,6 +31,15 @@ version is now `0.2.0.dev0`.
 
 ### Added
 
+- **Merging and updating scenarios.** `scenario` gains `merge` and `resolve` (combine another
+  revision into the model three ways and answer its conflicts, then `commit`), `update_from`
+  and `update_undo` (carry a scenario's new revisions into the scenarios built on it, by
+  rebase or merge, with a dry run, and take an update back), `attach` and `attachments` (text
+  kept with a revision, such as a map view) and `journal` (a revision's journal entries one
+  by one). `check_patch` and `apply_patch` take the `three_way` mode. On an engine whose
+  history lacks one of these the action answers `NOT_SUPPORTED`. The arguments they add take
+  the budget for every tool definition together from 40,000 to 42,000 characters.
+- `call` runs `Solver.set_run_controller`, which names what drives a run.
 - **Particle tracking over 2D results.** `call` reaches the engine's `particle_tracker` and
   `particle_trace` targets. The tracker is a job the session keeps between calls: add
   sources (a `ParticleSource` is passed as JSON, e.g. `{"kind": "POINT", "points": [[x, y]]}`)

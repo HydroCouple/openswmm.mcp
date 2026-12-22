@@ -44,13 +44,15 @@ jobs:
       # The required engine is not on PyPI yet. Build a pinned source version
       # with the real 2D/HDF5 and GeoPackage features exercised by this suite.
       # It must carry catalog schema 2 (every method has an effect), which
-      # openswmm_mcp.catalog requires, Solver.open_error_locations, and
-      # Solver.set_run_writers (SOLVER_DENY names it).
+      # openswmm_mcp.catalog requires, Solver.open_error_locations,
+      # Solver.set_run_writers (SOLVER_DENY names it), History.merge,
+      # update_from and attach (scenario actions) and the particle tracker.
+      # Moving it means rewriting tests/unit/data/describe_snapshot.json.
       - name: Checkout engine
         uses: actions/checkout@v5
         with:
           repository: HydroCouple/openswmm.engine
-          ref: 1b859d90138a14ac8277faf4579439611e6be459
+          ref: 0ca48700b5a23b6c85f32c076e02d471b92339e2
           path: .ci/openswmm.engine
 
       # openswmm.gymnasium is a core dependency (fit metrics for compare) and

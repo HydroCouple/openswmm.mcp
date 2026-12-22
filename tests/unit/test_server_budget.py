@@ -46,7 +46,10 @@ PLATFORM_TOOLS_RESERVED = 9
 PLATFORM_CHARS_RESERVED = 12_000  # they measure 11,705; every toolset together is checked below
 LEDGER = {"tally", "sources", "locate"}
 MAX_TOOLS = 34  # 16 core + 5 gym + 9 platform + 3 ledger + run_python
-MAX_CHARS = 40_000  # ~11k tokens for every tool definition together
+#: ~11.5k tokens for every tool definition together. 40,000 until 2026-12-22, when merge,
+#: resolve, update_from, update_undo, attach, attachments and journal joined `scenario`
+#: (owner's decision; the toolsets then measured 40,771 together).
+MAX_CHARS = 42_000
 
 
 async def _definitions(settings: ServerSettings) -> list[dict]:
