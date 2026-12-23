@@ -273,6 +273,41 @@ async def test_updating_scenarios_from_their_source_and_undoing_it(tools, projec
         await scenario("update_from", ref=main, resolutions={"alt": "source"})
 
 
+async def test_a_scenario_that_follows_baseline_moves_with_its_commits(tools, project):
+    """set_follow: a commit of main rebases alt in the same call; the result says so."""
+
+    async def scenario(action, **arguments) -> dict:
+        return await tools("scenario", session_id="p", action=action, **arguments)
+
+    before = await _depth(tools)
+    main = (await scenario("commit", message="Base"))["status"]["scenario"]
+    await scenario("create", name="alt")
+    await scenario("switch", ref="alt")
+    await _deepen(tools, 3.0, node="J2")
+    await scenario("commit", message="Deepen J2")
+    await scenario("set_follow", name="alt", ref=main)
+    refs = {r["name"]: r["follows"] for r in (await scenario("refs"))["items"]}
+    assert refs == {"alt": main, main: None}
+
+    await scenario("switch", ref=main)
+    await _deepen(tools, before + 1)
+    committed = await scenario("commit", message="Deepen J1")
+    follow = committed["follow"]
+    assert follow["batch"].startswith("follow:")
+    ((name, outcome),) = [(f["name"], f["outcome"]) for f in follow["scenarios"]]
+    assert (name, outcome) == ("alt", "clean")
+    await scenario("switch", ref="alt")
+    assert (await _depth(tools), await _depth(tools, node="J2")) == (before + 1, 3.0)
+
+    await scenario("update_undo", ref=follow["batch"])
+    await scenario("switch", ref="alt")
+    assert await _depth(tools) == before
+    await scenario("set_follow", name="alt")
+    assert {r["name"]: r["follows"] for r in (await scenario("refs"))["items"]}["alt"] is None
+    with pytest.raises(ToolError, match="set_follow needs name"):
+        await scenario("set_follow", ref=main)
+
+
 async def test_attachments_and_journal_entries_of_a_revision(tools, project):
     async def scenario(action, **arguments) -> dict:
         return await tools("scenario", session_id="p", action=action, **arguments)
@@ -446,7 +481,9 @@ def test_every_history_method_is_reached():
     """A method the engine adds to History needs an action here, or a tool that calls it."""
     actions = set(get_args(get_type_hints(module.scenario)["action"]))
     methods = {m for m in vars(History) if not m.startswith("_")}
-    assert methods - actions == {"export_inp", "export_prov"}  # export(format=...)
+    # export(format=...); follow_report is in the results of the actions that start a follow,
+    # since each action opens the project anew.
+    assert methods - actions == {"export_inp", "export_prov", "follow_report"}
     assert actions <= methods
     assert set(journal._BY_ACTION["scenario"]) <= actions and set(module._NEEDS) <= actions
     assert GeoPackage  # History needs a build with GeoPackage support

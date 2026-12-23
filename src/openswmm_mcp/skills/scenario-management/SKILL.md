@@ -74,6 +74,16 @@ first saves the session's edits to the working copy.
    the user to review. Show any "ambiguous match" conflict to the user; never
    raise the tolerance to make one go away. → verify: each change's `matched_by`.
 
+## Keeping an alternative on Baseline
+
+`scenario(action='set_follow', name='upsized-trunk', ref='Baseline')` makes the
+alternative follow Baseline: each Baseline commit (or revert, applied patch or
+update) rebases it in the same call. Read the result's `follow`: tell the user
+which followers moved, and show any `conflict` or `commit_first` follower, which
+stayed where it was; `update_from` with `dry_run` lists its conflicts to answer.
+`update_undo(ref=<follow's batch>)` takes the follow back. → verify: `refs` shows
+`follows` for the alternative.
+
 ## Rules
 
 - Never use `mode='force'` or `on_dirty='discard'` unless the user asked for it in

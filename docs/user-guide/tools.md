@@ -135,8 +135,9 @@ that session. The [scenario-management skill](resources.md) walks through it.
 | `merge` | `ref` | Combine another revision into the model, three ways; without `ref`, the merge in progress |
 | `resolve` | `resolutions` | Answer conflicts of the merge; the last answer writes the combined model |
 | `update_from` | `ref`, `targets`, `method`, `revisions`, `include_children`, `dry_run`, `message`, `resolutions` | Carry a scenario's new revisions into the scenarios built on it |
-| `update_undo` | `ref` (a batch) | Put the scenarios of an update back where it found them |
+| `update_undo` | `ref` (a batch) | Put the scenarios of an update or a follow back where it found them |
 | `attach` | `name`, `content`, `ref` | Keep text with a revision under a kind, replacing what it had |
+| `set_follow` | `name`, `ref` | Make scenario `name` follow scenario `ref` (usually `Baseline`); no `ref` stops it |
 
 - `ref` names a scenario, a milestone, a revision (its id or first four or more characters)
   or a run.
@@ -175,6 +176,13 @@ that session. The [scenario-management skill](resources.md) walks through it.
   with `dry_run` first: each scenario's `changes` carry an `index`, and a conflict is
   answered with `{"<scenario>:<index>": "scenario"}`, `"source"` or `["value", x]`. The
   result's `batch` is what `update_undo` takes back.
+- **Following Baseline.** After `set_follow(name="Alt A", ref="Baseline")`, each new head of
+  Baseline, by `commit`, `revert`, `apply_patch`, `apply_patch_series` or `update_from`,
+  rebases Alt A onto it in the same call, as `update_from` would. That action's result then
+  has `follow`: its `batch` (`follow:<n>`, which `update_undo` takes back) and each
+  follower's `outcome`. A follower with a conflict, or the open one with unsaved changes, is
+  left where it was and listed. A follower that moved takes its own followers along.
+  `refs` gives each scenario's `follows`.
 - When another program saved the project after the session read it, saving is refused with
   `STALE_OBJECT` rather than undoing that program's change.
 - A commit's author is the server's operating-system user, with the journal as its agent

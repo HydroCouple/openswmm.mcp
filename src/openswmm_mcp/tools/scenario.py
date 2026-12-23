@@ -45,7 +45,11 @@ _NEEDS = {
     "apply_patch_series": ("path",),
     "resolve": ("resolutions",),
     "attach": ("name", "content"),
+    "set_follow": ("name",),
 }
+#: Actions that can give a scenario a new head, and so start a follow (Follow Baseline). The
+#: engine keeps the follow's report on the handle the action ran on, so it is read there.
+_STARTS_FOLLOW = ("commit", "revert", "apply_patch", "apply_patch_series", "update_from")
 _REPLACES_MODEL = (
     "switch",
     "revert",
@@ -124,6 +128,7 @@ async def scenario(
         "update_from",
         "update_undo",
         "attach",
+        "set_follow",
     ],
     ref: str | None = None,
     to_ref: str | None = None,
@@ -158,10 +163,9 @@ async def scenario(
     adopt, for runs of older files; attach(name, content, ref) keeps text with a revision.
     Patches: patch_create(path, ref, to_ref, kinds, ids); check_patch(path); apply_patch(path;
     message commits it; "interactive" and "three_way" take resolutions {"<change>": "keep",
-    "take" or ["value", x]}). match_tolerance > 0 finds the nodes and links the project names
-    otherwise by location, within that distance in its CRS units (two candidates are a
-    conflict, never a guess; each change says matched_by and match_distance); write_map (a CSV
-    path) keeps those matches as an ID map, for check_patch and apply_patch.
+    "take" or ["value", x]}). match_tolerance > 0 matches nodes and links by location within
+    that distance, in CRS units (two candidates conflict; changes say matched_by and
+    match_distance); write_map (CSV) keeps the matches, for check_patch and apply_patch.
     Series: patch_create_series(path: a folder, ref: the revision it starts after, to_ref,
     kinds, ids) writes one patch per revision; check_patch_series(path: the folder) and
     apply_patch_series(path) take them in chain order, one revision per patch, all or nothing;
@@ -171,7 +175,8 @@ async def scenario(
     resolve(resolutions {"<conflict seq>": "ours", "theirs" or ["value", x]}); then commit.
     update_from(ref="Baseline", targets, method, revisions, include_children, dry_run) carries
     ref's revisions into the scenarios built on it; its resolutions are {"<scenario>:<change
-    index>": "scenario", "source" or ["value", x]}. update_undo(ref: an update's batch).
+    index>": "scenario", "source" or ["value", x]}. update_undo(ref: a batch).
+    set_follow(name, ref; none: off): each new head of ref rebases name (result: "follow").
     Changes first save the session's edits to the project; switch, revert, apply_patch, merge,
     resolve and the updates reopen the session when its model changed.
     """
@@ -326,7 +331,24 @@ async def scenario(
         "update_from": _update,
         "update_undo": lambda h: h.update_undo(ref),
         "attach": lambda h: h.attach(name, content, who[0], ref, *who[1:]),
+        "set_follow": lambda h: h.set_follow(name, ref),
     }
+
+    def _followed(h: History) -> dict[str, Any]:
+        # An engine from before Follow Baseline has no follow to report.
+        if action not in _STARTS_FOLLOW or not hasattr(h, "follow_report"):
+            return {}
+        follow = h.follow_report()
+        if not follow.scenarios:
+            return {}
+        return {
+            "follow": {
+                "batch": follow.batch,
+                "scenarios": cat.to_json(
+                    [one._replace(changes=len(one.changes)) for one in follow.scenarios]
+                ),
+            }
+        }
 
     def _run() -> dict[str, Any]:
         if replaces and session.state in ("STARTED", "RUNNING"):
@@ -338,11 +360,13 @@ async def scenario(
             project.save_edits(session)
         with project.history(session) as h:
             result = actions[action](h)
+            followed = _followed(h)
             status = cat.to_json(h.status())
         out: dict[str, Any] = {"session_id": session_id, "action": action}
         if file:
             out["path"] = file
         out |= result or {}
+        out |= followed
         out["status"] = status
         if replaces and status["model_hash"] != session.project_hash:
             out["model"] = open_project(session)
