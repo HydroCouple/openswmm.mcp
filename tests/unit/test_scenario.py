@@ -135,9 +135,14 @@ async def test_merging_a_scenario_and_answering_its_conflict(tools, project):
     await _deepen(tools, before + 1)
     await scenario("commit", message="Deepen J1 by 1")
 
+    checked = (await scenario("merge_check", ref="deeper"))["merge"]
+    assert (checked["open"], checked["written"], checked["refused"]) == (1, False, "conflict")
+    with pytest.raises(ToolError, match="not_found"):
+        await scenario("merge")  # a check starts no merge
     started = (await scenario("merge", ref="deeper"))["merge"]
     assert (started["open"], started["written"], started["refused"]) == (1, False, "conflict")
     (conflict,) = started["conflicts"]["items"]
+    assert conflict["seq"] == checked["conflicts"]["items"][0]["seq"]
     assert (conflict["object_id"], conflict["column_name"]) == ("J1", "max_depth")
     assert (float(conflict["ours"]), float(conflict["theirs"])) == (before + 1, before + 2)
     assert (await scenario("merge"))["merge"]["open"] == 1  # the merge in progress
@@ -150,6 +155,49 @@ async def test_merging_a_scenario_and_answering_its_conflict(tools, project):
     done = await scenario("commit", message="Take deeper")
     assert done["changed"] and (await scenario("log"))["items"][0]["kind"] == "merge"
     assert (await scenario("merge", ref="deeper"))["merge"] is None  # nothing left to combine
+
+
+async def test_a_patch_series_carries_revisions_to_another_project(tools, project, output_dir):
+    """Two revisions of one value, as a series in a folder, applied to a copy of the base."""
+
+    async def scenario(action, session_id="p", **arguments) -> dict:
+        return await tools("scenario", session_id=session_id, action=action, **arguments)
+
+    before = await _depth(tools)
+    other = output_dir / "series_target.gpkg"
+    shutil.copy(project, other)
+    base = (await scenario("commit", message="Base"))["revision_id"]
+    await _deepen(tools, before + 1)
+    await scenario("commit", message="Deepen J1 by 1")
+    await _deepen(tools, before + 2)
+    await scenario("commit", message="Deepen J1 by 2")
+    folder = output_dir / "series"
+    shutil.rmtree(folder, ignore_errors=True)
+    made = await scenario("patch_create_series", path="series", ref=base)
+    assert (made["written"], made["skipped"]) == (2, 0)
+    assert [p["status"] for p in made["patches"]] == ["written", "written"]
+    assert sorted(f.name for f in folder.iterdir()) == [
+        "0001-deepen-j1-by-1.swmmpatch",
+        "0002-deepen-j1-by-2.swmmpatch",
+    ]
+
+    await tools("open_model", path=str(other), session_id="o")
+    check = await scenario("check_patch_series", "o", path=made["path"])
+    assert [p["status"] for p in check["patches"]] == ["clean", "clean"]
+    assert [(c["patch"], c["index"]) for c in check["changes"]["items"]] == [(1, 0), (2, 1)]
+    assert await _depth(tools, "o") == before  # a check writes nothing
+    applied = await scenario("apply_patch_series", "o", path=made["path"])
+    assert applied["written"] == 2 and not applied["status"]["dirty"]
+    assert applied["model"]["counts"]  # the session holds the series' model
+    assert await _depth(tools, "o") == before + 2
+    log = (await scenario("log", "o"))["items"]
+    assert [(r["kind"], r["message"], r["patch_author"]) for r in log[:2]] == [
+        ("patch", "Deepen J1 by 2", getpass.getuser()),
+        ("patch", "Deepen J1 by 1", getpass.getuser()),
+    ]
+    again = await scenario("apply_patch_series", "o", path=made["path"])
+    assert again["written"] == 0  # each patch is recorded as applied on this line
+    assert [p["status"] for p in again["patches"]] == ["already", "already"]
 
 
 async def test_updating_scenarios_from_their_source_and_undoing_it(tools, project):

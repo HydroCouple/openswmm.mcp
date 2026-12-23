@@ -50,6 +50,8 @@ first saves the session's edits to the working copy.
 
 7. **Hand it over.** `scenario(action='patch_create', path='upsize.swmmpatch',
    ref='Baseline', to_ref='upsized-trunk')` writes the change as a patch;
+   `scenario(action='patch_create_series', path='upsize-series', ref=<revision>)`
+   writes one patch per revision after it into a folder, each keeping its message;
    `export(path='history.json', format='prov')` writes the history as PROV-JSON.
 
 ## Applying a patch
@@ -62,6 +64,10 @@ first saves the session's edits to the working copy.
    the patch's old value, the model's value and the patch's new value) and ask.
    Pass the answers as `resolutions={'<change number>': 'keep' or 'take'}` with
    `mode='interactive'`. → verify: `applied` is true and `refused` is null.
+4. A folder of patches is a series: `check_patch_series` and `apply_patch_series`
+   take `path=<folder>` and work as above, one revision per patch, all or nothing.
+   Their `changes` are numbered as one list across the patches; answer by those
+   numbers. → verify: `refused` is null and `written` counts the new revisions.
 
 ## Rules
 

@@ -118,6 +118,7 @@ that session. The [scenario-management skill](resources.md) walks through it.
 | `journal_draft` | | A commit message drafted from the edit journal |
 | `journal` | `ref` | The journal's entries one by one: a revision's, or without `ref` the uncommitted ones |
 | `attachments` | `ref`, `name` | Text kept with a revision, such as a map view; `name` picks one kind |
+| `merge_check` | `ref` | What `merge(ref)` would do, writing nothing: its conflicts with the `seq` the merge would give them |
 | `commit` | `message` | Record the model as a revision; `changed` is false when there was nothing to record |
 | `create` | `name`, `ref`, `message` | Start a scenario |
 | `switch` | `ref`, `on_dirty` | Make a revision the model; `refuse` (the default) or `discard` uncommitted edits |
@@ -128,6 +129,9 @@ that session. The [scenario-management skill](resources.md) walks through it.
 | `patch_create` | `path`, `ref`, `to_ref`, `kinds`, `ids` | Write a `.swmmpatch` file |
 | `check_patch` | `path`, `mode`, `reverse`, `resolutions` | Report what applying it would do |
 | `apply_patch` | the same, and `message` | Apply it, and commit it when `message` is given |
+| `patch_create_series` | `path` (a folder), `ref`, `to_ref`, `kinds`, `ids` | Write one `.swmmpatch` file per revision after `ref` |
+| `check_patch_series` | `path` (the folder), `mode`, `reverse`, `resolutions` | Report what applying the series would do, patch by patch |
+| `apply_patch_series` | the same | Apply it as one revision per patch, all or nothing |
 | `merge` | `ref` | Combine another revision into the model, three ways; without `ref`, the merge in progress |
 | `resolve` | `resolutions` | Answer conflicts of the merge; the last answer writes the combined model |
 | `update_from` | `ref`, `targets`, `method`, `revisions`, `include_children`, `dry_run`, `message`, `resolutions` | Carry a scenario's new revisions into the scenarios built on it |
@@ -138,14 +142,24 @@ that session. The [scenario-management skill](resources.md) walks through it.
   or a run.
 - The session's edits are in memory. Every action from `commit` down first saves them to
   the project; the others leave the file as it is and return `"unsaved_edits": true`.
-- `switch`, `revert`, `apply_patch`, `merge`, `resolve`, `update_from` and `update_undo`
-  can give the session another model; it is then reopened and its results are gone. They
+- `switch`, `revert`, `apply_patch`, `apply_patch_series`, `merge`, `resolve`, `update_from`
+  and `update_undo` can give the session another model; it is then reopened and its results are gone. They
   are refused while a simulation is running, but for a `dry_run` and a `merge` without `ref`.
 - **Merging.** `merge(ref)` takes every change only one side made since the common
   ancestor and returns the rest as `conflicts`, each with a `seq`. Answer them with
   `resolve` and `{"<seq>": "ours"}`, `"theirs"` or `["value", x]`. Once none is open the
   combined model is the working copy, and `commit` records it as a merge. To give a merge
   up, `switch` to the current scenario with `on_dirty="discard"`.
+- **Patch series.** `patch_create_series` follows the first parents from `to_ref` (default:
+  the last commit) back to `ref` and writes `0001-<message>.swmmpatch`, `0002-…` into the
+  folder, each with its revision's message as its title and its author; a revision with
+  nothing left after `kinds` and `ids` is listed as `skipped`. The files are ordinary
+  patches, ordered by where each starts, not by name. `apply_patch_series` checks every
+  patch and loads each result before it writes anything, then commits one revision per
+  patch; its `changes` are numbered as one list, and `resolutions` use those numbers. A
+  patch the project's history already applied on this line is `already`, so applying a
+  series twice writes nothing the second time. The log names each patch's own author as
+  `patch_author`.
 - **Updating scenarios.** `update_from` gives each scenario built on `ref` (default
   `Baseline`) one new revision holding the source's changes and its own, by `method`
   `"rebase"` (the default) or `"merge"`. `targets` names the scenarios, `revisions` only

@@ -40,6 +40,9 @@ _NEEDS = {
     "patch_create": ("path",),
     "check_patch": ("path",),
     "apply_patch": ("path",),
+    "patch_create_series": ("path", "ref"),
+    "check_patch_series": ("path",),
+    "apply_patch_series": ("path",),
     "resolve": ("resolutions",),
     "attach": ("name", "content"),
 }
@@ -47,6 +50,7 @@ _REPLACES_MODEL = (
     "switch",
     "revert",
     "apply_patch",
+    "apply_patch_series",
     "merge",
     "resolve",
     "update_from",
@@ -111,7 +115,11 @@ async def scenario(
         "patch_create",
         "check_patch",
         "apply_patch",
+        "patch_create_series",
+        "check_patch_series",
+        "apply_patch_series",
         "merge",
+        "merge_check",
         "resolve",
         "update_from",
         "update_undo",
@@ -149,7 +157,12 @@ async def scenario(
     Patches: patch_create(path, ref, to_ref, kinds, ids); check_patch(path); apply_patch(path;
     message commits it; "interactive" and "three_way" take resolutions {"<change>": "keep",
     "take" or ["value", x]}).
+    Series: patch_create_series(path: a folder, ref: the revision it starts after, to_ref,
+    kinds, ids) writes one patch per revision; check_patch_series(path: the folder) and
+    apply_patch_series(path) take them in chain order, one revision per patch, all or nothing;
+    their changes are numbered as one list for resolutions.
     Combine: merge(ref) merges ref into the model three ways (no ref: the merge in progress);
+    merge_check(ref) says what merge would do, writing nothing;
     resolve(resolutions {"<conflict seq>": "ours", "theirs" or ["value", x]}); then commit.
     update_from(ref="Baseline", targets, method, revisions, include_children, dry_run) carries
     ref's revisions into the scenarios built on it; its resolutions are {"<scenario>:<change
@@ -188,6 +201,22 @@ async def scenario(
     def _report(report: Any) -> dict[str, Any]:
         out = cat.to_json(report._replace(changes=[]))
         return out | {"changes": _listed(report.changes)}
+
+    def _series(result: Any) -> dict[str, Any]:
+        # One list of changes, numbered as the series' answers number them.
+        patches, changes = [], []
+        for one in result.patches:
+            report = one.report
+            entry = cat.to_json(one._replace(report=None))
+            if report is not None:
+                entry["report"] = cat.to_json(report._replace(changes=len(report.changes)))
+                for change in report.changes:
+                    changes.append(change._asdict() | {"patch": one.number, "index": len(changes)})
+            patches.append(entry)
+        return cat.to_json(result._replace(patches=[])) | {
+            "patches": patches,
+            "changes": _listed(changes),
+        }
 
     def _text(h: History) -> dict[str, Any]:
         text = h.patch_text(ref, to_ref, kinds, ids, message, *who)
@@ -266,7 +295,15 @@ async def scenario(
         "apply_patch": lambda h: _report(
             h.apply_patch(file, commit=bool(message), message=message, **_actor(who), **_patch())
         ),
+        "patch_create_series": lambda h: _series(
+            h.patch_create_series(file, ref, to_ref, kinds, ids)
+        ),
+        "check_patch_series": lambda h: _series(h.check_patch_series(file, **_patch())),
+        "apply_patch_series": lambda h: _series(
+            h.apply_patch_series(file, **_actor(who), **_patch())
+        ),
         "merge": lambda h: _merged(h.merge(ref)),
+        "merge_check": lambda h: _merged(h.merge_check(ref)),
         "resolve": _resolve,
         "update_from": _update,
         "update_undo": lambda h: h.update_undo(ref),
