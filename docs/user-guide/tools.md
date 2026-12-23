@@ -127,10 +127,10 @@ that session. The [scenario-management skill](resources.md) walks through it.
 | `journal_append`, `journal_undo`, `journal_redo` | `message`, `kinds`, `ids` | Note an edit for the next commit message |
 | `enable`, `adopt` | | Start history in an older project; give its runs revisions |
 | `patch_create` | `path`, `ref`, `to_ref`, `kinds`, `ids` | Write a `.swmmpatch` file |
-| `check_patch` | `path`, `mode`, `reverse`, `resolutions` | Report what applying it would do |
+| `check_patch` | `path`, `mode`, `reverse`, `resolutions`, `match_tolerance`, `write_map` | Report what applying it would do |
 | `apply_patch` | the same, and `message` | Apply it, and commit it when `message` is given |
 | `patch_create_series` | `path` (a folder), `ref`, `to_ref`, `kinds`, `ids` | Write one `.swmmpatch` file per revision after `ref` |
-| `check_patch_series` | `path` (the folder), `mode`, `reverse`, `resolutions` | Report what applying the series would do, patch by patch |
+| `check_patch_series` | `path` (the folder), `mode`, `reverse`, `resolutions`, `match_tolerance` | Report what applying the series would do, patch by patch |
 | `apply_patch_series` | the same | Apply it as one revision per patch, all or nothing |
 | `merge` | `ref` | Combine another revision into the model, three ways; without `ref`, the merge in progress |
 | `resolve` | `resolutions` | Answer conflicts of the merge; the last answer writes the combined model |
@@ -160,6 +160,14 @@ that session. The [scenario-management skill](resources.md) walks through it.
   patch the project's history already applied on this line is `already`, so applying a
   series twice writes nothing the second time. The log names each patch's own author as
   `patch_author`.
+- **Matching by location.** A patch names objects by the IDs of the project it was made in.
+  With `match_tolerance` above 0, a node or link this project names otherwise is found where
+  it lies, within that distance in the project's coordinate units: a node by the one node
+  that near, a link by the one link joining its end nodes. Two candidates, or a node the
+  patch adds that near an existing one, are a conflict that lists them, never a guess. Each
+  change gives `matched_by` (`id`, `map` or `location`) and `match_distance`. `write_map`
+  writes the matches to a CSV file to review. Patches written before the engine could match
+  apply by ID as before.
 - **Updating scenarios.** `update_from` gives each scenario built on `ref` (default
   `Baseline`) one new revision holding the source's changes and its own, by `method`
   `"rebase"` (the default) or `"merge"`. `targets` names the scenarios, `revisions` only

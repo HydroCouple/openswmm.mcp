@@ -136,6 +136,8 @@ async def scenario(
     mode: Literal["strict", "interactive", "three_way", "force"] = "strict",
     reverse: bool = False,
     resolutions: dict[str, Any] | None = None,
+    match_tolerance: float = 0.0,
+    write_map: str | None = None,
     content: str | None = None,
     targets: list[str] | None = None,
     revisions: list[str] | None = None,
@@ -156,7 +158,10 @@ async def scenario(
     adopt, for runs of older files; attach(name, content, ref) keeps text with a revision.
     Patches: patch_create(path, ref, to_ref, kinds, ids); check_patch(path); apply_patch(path;
     message commits it; "interactive" and "three_way" take resolutions {"<change>": "keep",
-    "take" or ["value", x]}).
+    "take" or ["value", x]}). match_tolerance > 0 finds the nodes and links the project names
+    otherwise by location, within that distance in its CRS units (two candidates are a
+    conflict, never a guess; each change says matched_by and match_distance); write_map (a CSV
+    path) keeps those matches as an ID map, for check_patch and apply_patch.
     Series: patch_create_series(path: a folder, ref: the revision it starts after, to_ref,
     kinds, ids) writes one patch per revision; check_patch_series(path: the folder) and
     apply_patch_series(path) take them in chain order, one revision per patch, all or nothing;
@@ -179,19 +184,32 @@ async def scenario(
     missing = [key for key in _NEEDS.get(action, ()) if not given[key]]
     if missing:
         raise ToolError(f"[{ErrorCode.VALIDATION_ERROR}] {action} needs {', '.join(missing)}.")
+    if write_map and action not in ("check_patch", "apply_patch"):
+        raise ToolError(
+            f"[{ErrorCode.VALIDATION_ERROR}] write_map goes with check_patch or apply_patch; a "
+            "series writes no ID map: check its patches one at a time."
+        )
     if not hasattr(History, action):
         raise ToolError(
             f"[{ErrorCode.NOT_SUPPORTED}] This openswmm engine's history has no {action}; "
             "it needs a newer engine."
         )
-    file = str(resolve_path(path, str(get_session_manager(ctx).working_dir))) if path else None
+    working_dir = str(get_session_manager(ctx).working_dir)
+    file = str(resolve_path(path, working_dir)) if path else None
+    map_file = str(resolve_path(write_map, working_dir)) if write_map else None
     who = provenance.run_actor(ACTIVE.get())
     # merge without a ref only reports the merge in progress, which saving edits would stop.
     reads = effect_of("scenario", {"action": action}) == "read" or (action == "merge" and not ref)
     replaces = action in _REPLACES_MODEL and not reads and not dry_run
 
     def _patch() -> dict[str, Any]:
-        return {"mode": mode, "reverse": reverse, "resolutions": _answers(resolutions)}
+        out = {"mode": mode, "reverse": reverse, "resolutions": _answers(resolutions)}
+        # Only when asked, so that an engine from before matching still takes the rest.
+        if match_tolerance:
+            out["match_tolerance"] = match_tolerance
+        if map_file:
+            out["write_map"] = map_file
+        return out
 
     def _listed(items: list[Any]) -> dict[str, Any]:
         page, after = cat.page(items, offset, limit)

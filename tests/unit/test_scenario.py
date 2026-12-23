@@ -200,6 +200,47 @@ async def test_a_patch_series_carries_revisions_to_another_project(tools, projec
     assert [p["status"] for p in again["patches"]] == ["already", "already"]
 
 
+async def test_a_patch_finds_a_renamed_node_by_location(tools, inp_path, project, output_dir):
+    """A patch made on J1 applies to a project that calls it MH-1, matched where it lies."""
+
+    async def scenario(action, session_id="p", **arguments) -> dict:
+        return await tools("scenario", session_id=session_id, action=action, **arguments)
+
+    before = await _depth(tools)
+    base = (await scenario("commit", message="Base"))["revision_id"]
+    await _deepen(tools, before + 1)
+    await scenario("commit", message="Deepen J1 by 1")
+    made = await scenario("patch_create", path="deepen.swmmpatch", ref=base)
+
+    # The other project is the same model with J1 named MH-1, at the same place.
+    await tools("open_model", path=inp_path, session_id="copy")
+    await tools("edit", session_id="copy", action="rename", kind="node", ids=["J1"], new_id="MH-1")
+    renamed = await tools("save", session_id="copy", path="renamed.gpkg")
+    await tools("session", action="close", session_id="copy")
+    await tools("open_model", path=renamed["path"], session_id="o")
+
+    plain = await scenario("check_patch", "o", path=made["path"])
+    assert plain["conflicts"] == 1  # J1 is missing
+    check = await scenario(
+        "check_patch", "o", path=made["path"], match_tolerance=1.0, write_map="ids.csv"
+    )
+    (change,) = check["changes"]["items"]
+    assert (change["status"], change["target_id"], change["matched_by"]) == (
+        "clean",
+        "MH-1",
+        "location",
+    )
+    assert change["match_distance"] == 0.0
+    assert "\nnode,J1,MH-1\n" in (output_dir / "ids.csv").read_text(encoding="utf-8")
+    applied = await scenario(
+        "apply_patch", "o", path=made["path"], match_tolerance=1.0, message="Deepen MH-1"
+    )
+    assert applied["written"] == 1
+    assert await _depth(tools, "o", "MH-1") == before + 1
+    with pytest.raises(ToolError, match="VALIDATION_ERROR"):
+        await scenario("check_patch_series", "o", path=made["path"], write_map="ids.csv")
+
+
 async def test_updating_scenarios_from_their_source_and_undoing_it(tools, project):
     async def scenario(action, **arguments) -> dict:
         return await tools("scenario", session_id="p", action=action, **arguments)
