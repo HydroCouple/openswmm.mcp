@@ -61,8 +61,12 @@ features still have explicit boundaries (see below).
   keeps between calls: add sources (`add_source` with
   `{"source": {"kind": "POINT", "points": [[x, y]]}}`) and targets, then `run` writes a
   trace file. It tracks the session's own 2D output unless `results_path` names another
-  results file, and `close` discards the job. `particle_trace` reads a trace file: the
-  one the job wrote, or the one `path` names.
+  results file, and `close` discards the job. Its numerics and release schedule are the
+  fields `settings` and `schedule`: read them with `get` on kind `particle_tracker` and
+  change them with `set`, where the value names only the fields to change, e.g.
+  `{"field": "schedule", "value": {"particle_count": 200}}`; `id` (`ids` for `get`) names
+  another results file. `particle_trace` reads a trace file: the one the job wrote, or the
+  one `path` names.
 - **2D rainfall.** `surface2d.rainfall_tags` holds the `[2D_RAINFALL]` rows that give the
   cells of a region tag their own gage and factor: `inspect(target="surface2d.rainfall_tags",
   method="items")` lists them, and `call(..., method="set_item", args={"key": "URBAN",

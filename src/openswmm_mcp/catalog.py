@@ -268,8 +268,22 @@ def _enum_names(type_str: str) -> list[str]:
     return [n for n in re.findall(r"\b([A-Z]\w+)\b", type_str) if n in catalog()["enums"]]
 
 
-def coerce(value: Any, type_str: str, name: str = "", working_dir: Path | None = None) -> Any:
-    """Convert a JSON value to what an engine parameter/property expects."""
+#: Records passed whole as a JSON object: a tracking job's release source, numerics and schedule.
+RECORD_ARGS = ("ParticleSource", "ParticleSettings", "ParticleSchedule")
+
+
+def coerce(
+    value: Any,
+    type_str: str,
+    name: str = "",
+    working_dir: Path | None = None,
+    onto: Any = None,
+) -> Any:
+    """Convert a JSON value to what an engine parameter/property expects.
+
+    *onto* is the current record of a record field being set: the fields the value names
+    replace its own, and the rest stay.
+    """
     if value is None:
         return None
     t = type_str or ""
@@ -279,19 +293,21 @@ def coerce(value: Any, type_str: str, name: str = "", working_dir: Path | None =
             value = [value.get(k, 0.0) for k in ("shape", "g1", "g2", "g3", "g4")]
         shape, *geoms = [*value, 0.0, 0.0, 0.0, 0.0][:5]
         return (coerce(shape, "XSectShape"), *(float(g) for g in geoms))
-    if t == "ParticleSource" and isinstance(value, dict):
-        # A release source is passed whole: {"kind": "POINT", "points": [[x, y]], ...}.
-        from openswmm.engine import ParticleSource  # newer than the oldest engine accepted
+    if t in RECORD_ARGS and isinstance(value, dict):
+        # A record is passed whole: {"kind": "POINT", "points": [[x, y]], ...}.
+        import openswmm.engine  # the records are newer than the oldest engine accepted
 
-        unknown = set(value) - {f.name for f in dataclasses.fields(ParticleSource)}
+        types = catalog()["records"][t]["fields"]
+        unknown = set(value) - set(types)
         if unknown:
             raise ToolError(
                 f"[{ErrorCode.VALIDATION_ERROR}] Unknown field(s) {sorted(unknown)} for a "
-                "ParticleSource: kind, points, source_id, cell, weight."
+                f"{t}: {', '.join(types)}."
             )
-        return ParticleSource(
-            **(value | {"kind": coerce(value.get("kind", 0), "ParticleSourceKind")})
-        )
+        fields = {k: coerce(v, types[k]) for k, v in value.items()}
+        if onto is not None:
+            return dataclasses.replace(onto, **fields)
+        return getattr(openswmm.engine, t)(**fields)
     for enum_name in _enum_names(t):
         if isinstance(value, str) and not value.lstrip("-").isdigit():
             cls = getattr(_enums, enum_name)

@@ -259,15 +259,19 @@ def _builder(session: SimSession) -> ModelBuilder:
     return session.builder
 
 
-def _owner(session: SimSession, target: str, key: str | None) -> Any:
-    """The live object behind a catalog target (the session's builder for ``builder``)."""
+def _owner(session: SimSession, target: str, key: str | None, base: Path | None = None) -> Any:
+    """The live object behind a catalog target (the session's builder for ``builder``; for
+    ``particle_tracker`` the session's tracking job over the 2D results file *key* names, or
+    over its own 2D output)."""
     if target == "builder":
         return _builder(session)
+    if target == "particle_tracker":
+        return _particle_tracker(session, key, base or Path())
     return cat.resolve(session.require_solver(), target, key)
 
 
-def _read(session: SimSession, member: dict, key: str | None) -> Any:
-    owner = _owner(session, member["target"], key)
+def _read(session: SimSession, member: dict, key: str | None, base: Path | None = None) -> Any:
+    owner = _owner(session, member["target"], key, base)
     value = getattr(owner, member["name"])
     if member.get("type", "").startswith("ref:"):
         return getattr(value, "id", value)
@@ -362,6 +366,7 @@ async def get(
     """
     session = await get_session(ctx, session_id)
     solver = session.require_solver()
+    base = get_session_manager(ctx).working_dir
     entry = cat.require_target(kind)
     members = {f: cat.field(kind, f) for f in fields}
     system, flow = await session.call(_units_context, solver)
@@ -373,9 +378,12 @@ async def get(
 
         def _service() -> dict:
             values, errors, more = {}, {}, []
+            key = ids[0] if ids and kind == "particle_tracker" else None
             for f, m in members.items():
                 try:
-                    value, after = cat.page(_read(session, m, None), offset, limit or cat.MAX_ARRAY)
+                    value, after = cat.page(
+                        _read(session, m, key, base), offset, limit or cat.MAX_ARRAY
+                    )
                     values[f] = cat.to_json(value, limit=max(limit or 0, cat.MAX_ARRAY))
                     more.append(after)
                 except Exception as exc:
@@ -434,13 +442,15 @@ async def set_fields(
     apply even when others fail.
     """
     session = await get_session(ctx, session_id)
-    session.require_full("be changed")
+    tracker = kind == "particle_tracker"  # a job over results, not part of the model
+    if not tracker:
+        session.require_full("be changed")
     base = get_session_manager(ctx).working_dir
     cat.require_target(kind)
 
     def _run() -> dict:
         results = []
-        if kind != "builder":
+        if kind != "builder" and not tracker:
             session.edited(structure=False)
         for change in changes:
             key, name = change.get("id"), change.get("field", "")
@@ -449,11 +459,17 @@ async def set_fields(
                 member = cat.field(kind, name)
                 if member["access"] != "rw":
                     raise ToolError(f"[{ErrorCode.VALIDATION_ERROR}] '{kind}.{name}' is read-only.")
-                owner = _owner(session, member["target"], key)
-                value = cat.coerce(change.get("value"), member["type"], member["name"], base)
+                owner = _owner(session, member["target"], key, base)
+                value = change.get("value")
+                current = (
+                    getattr(owner, member["name"])
+                    if member["type"] in cat.RECORD_ARGS and isinstance(value, dict)
+                    else None
+                )
+                value = cat.coerce(value, member["type"], member["name"], base, current)
                 setattr(owner, member["name"], value)
                 result["ok"] = True
-                result["value"] = cat.to_json(_read(session, member, key))
+                result["value"] = cat.to_json(_read(session, member, key, base))
             except Exception as exc:
                 result["ok"] = False
                 result["error"] = (

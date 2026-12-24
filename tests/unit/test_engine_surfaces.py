@@ -128,8 +128,35 @@ async def test_particles_are_tracked_over_the_session_2d_output(tools, output_di
     await call("particle_tracker", "add_source", source={"kind": "CELL", "cell": 0})
     with pytest.raises(ToolError, match=r"VALIDATION_ERROR.*\['cells'\]"):
         await call("particle_tracker", "add_source", source={"kind": "CELL", "cells": [0]})
+
+    # The job's numerics and schedule are fields: the named fields change, the rest stay.
+    before = (
+        await tools(
+            "get", session_id=session, kind="particle_tracker", fields=["settings", "schedule"]
+        )
+    )["values"]
+    changed = await tools(
+        "set",
+        session_id=session,
+        kind="particle_tracker",
+        changes=[
+            {"field": "schedule", "value": {"particle_count": 37}},
+            {"field": "settings", "value": {"dispersion": "ELDER", "seed": 5}},
+            {"field": "settings", "value": {"sead": 5}},
+        ],
+    )
+    assert [r["ok"] for r in changed["results"]] == [True, True, False]
+    assert "VALIDATION_ERROR" in changed["results"][2]["error"]
+    after = (
+        await tools(
+            "get", session_id=session, kind="particle_tracker", fields=["settings", "schedule"]
+        )
+    )["values"]
+    assert after["schedule"] == before["schedule"] | {"particle_count": 37}
+    assert after["settings"] == before["settings"] | {"dispersion": "ELDER", "seed": 5}
+
     ran = await call("particle_tracker", "run")
-    assert ran["particle_count"] > 0 and ran["balance"]["released"] > 0
+    assert ran["particle_count"] == 37 and ran["balance"]["released"] > 0
 
     # Without a path the trace is the one the session's job wrote.
     balance = await call("particle_trace", "balance")

@@ -50,9 +50,13 @@ version is now `0.2.0.dev0`.
   and arrival targets, then `run` writes the trace file; it tracks the session's own 2D
   output unless `results_path` names another file, and `close` discards it. The trace
   reader opens the file the job wrote, or the one `path` names. Needs an engine with
-  `openswmm_particle_tracking.h`. The tracker's `settings` and `schedule` are fields and,
-  like the fields of every standalone target, are not yet reachable through `get`/`set`, so a
-  job runs with the engine's default numerics and release schedule.
+  `openswmm_particle_tracking.h`. The tracker's fields are read with `get` and its `settings`
+  (numerics) and `schedule` (release) are changed with `set`, on kind `particle_tracker`: the
+  value is an object naming the fields to change, e.g.
+  `{"field": "schedule", "value": {"particle_count": 200}}`, and the rest keep their values.
+  They address the job over the session's 2D output, or over the results file `id` (`ids` for
+  `get`) names. Setting them needs no full session and does not mark the model as edited. The
+  fields of the other standalone targets are still not reachable through `get`/`set`.
 - Development releases: a tag such as `v0.2.0.dev1` publishes that version to PyPI
   without a version commit. Every tag must now fit the committed version
   (`scripts/release_version.py`) and pass the whole test suite before it publishes.
