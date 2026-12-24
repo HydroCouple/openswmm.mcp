@@ -24,8 +24,10 @@ first saves the session's edits to the working copy.
    open the project in a new session. → verify: `files.project` names the file.
 
 2. **Read where you are.** `scenario(session_id='p', action='status')` gives the
-   current scenario, its base revision and how many objects differ from it.
-   `unsaved_edits` means the session holds edits the project does not.
+   current scenario, its base revision and how many objects differ from it;
+   `changed_objects` names them, with the tables that changed and when, edits
+   made in QGIS or a script included. `unsaved_edits` means the session holds
+   edits the project does not.
    → verify: if `dirty` is true and you did not make those edits, ask before
    going on: someone else may be working in this file.
 

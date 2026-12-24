@@ -308,6 +308,29 @@ async def test_a_scenario_that_follows_baseline_moves_with_its_commits(tools, pr
         await scenario("set_follow", ref=main)
 
 
+async def test_status_lists_the_saved_objects_unlike_the_base(tools, project):
+    """status: changed_objects names what the saved model changed since its base."""
+
+    async def scenario(action, **arguments) -> dict:
+        return await tools("scenario", session_id="p", action=action, **arguments)
+
+    await scenario("commit", message="Base")
+    assert (await scenario("status"))["changed_objects"] == {"total": 0, "items": []}
+    await _deepen(tools, 11.0)
+    # The deeper J1 is not saved to the project yet.
+    assert (await scenario("status"))["changed_objects"]["total"] == 0
+    await scenario("journal_append", message="Deepened J1", kinds=["node"], ids=["J1"])
+    (changed,) = (await scenario("status"))["changed_objects"]["items"]
+    assert (changed["object_kind"], changed["object_id"], changed["change"]) == (
+        "node",
+        "J1",
+        "modified",
+    )
+    assert changed["tables"] and changed["first_at"].endswith("Z")
+    await scenario("commit", message="Deepen J1")
+    assert (await scenario("status"))["changed_objects"]["total"] == 0
+
+
 async def test_attachments_and_journal_entries_of_a_revision(tools, project):
     async def scenario(action, **arguments) -> dict:
         return await tools("scenario", session_id="p", action=action, **arguments)
@@ -482,8 +505,8 @@ def test_every_history_method_is_reached():
     actions = set(get_args(get_type_hints(module.scenario)["action"]))
     methods = {m for m in vars(History) if not m.startswith("_")}
     # export(format=...); follow_report is in the results of the actions that start a follow,
-    # since each action opens the project anew.
-    assert methods - actions == {"export_inp", "export_prov", "follow_report"}
+    # since each action opens the project anew; dirty is status's changed_objects.
+    assert methods - actions == {"export_inp", "export_prov", "follow_report", "dirty"}
     assert actions <= methods
     assert set(journal._BY_ACTION["scenario"]) <= actions and set(module._NEEDS) <= actions
     assert GeoPackage  # History needs a build with GeoPackage support

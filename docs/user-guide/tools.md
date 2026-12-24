@@ -109,7 +109,7 @@ that session. The [scenario-management skill](resources.md) walks through it.
 
 | Action | Arguments | What it does |
 |---|---|---|
-| `status` | | The current scenario, its base revision and how the saved model differs from it |
+| `status` | | The current scenario, its base revision and how the saved model differs from it; `changed_objects` lists each object that differs, edits made in QGIS or a script included |
 | `log` | `ref` | A revision and its ancestors, newest first, with message, author and runs |
 | `refs` | | Scenarios and milestones |
 | `compare` | `ref`, `to_ref` | Field-by-field differences; by default from the last commit to the saved model |

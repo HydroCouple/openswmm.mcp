@@ -293,8 +293,12 @@ async def scenario(
         objects = [{"kind": kind, "id": i} for i in ids] if ids else None
         h.journal_append(session_id, message, who[0], objects, *who[1:])
 
+    def _status(h: History) -> dict[str, Any] | None:
+        # An engine from before the edit record has no list of changed objects.
+        return {"changed_objects": _listed(h.dirty())} if hasattr(h, "dirty") else None
+
     actions: dict[str, Callable[[History], Any]] = {
-        "status": lambda h: None,
+        "status": _status,
         "log": lambda h: _listed(h.log(ref)),
         "refs": lambda h: _listed(h.refs()),
         "compare": lambda h: _listed(h.compare(ref, to_ref)),
