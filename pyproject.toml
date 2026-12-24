@@ -13,6 +13,9 @@ requires-python = ">=3.10"
 authors = [
     { name = "Caleb Buahin", email = "caleb.buahin@gmail.com" },
 ]
+maintainers = [
+    { name = "Caleb Buahin", email = "caleb.buahin@gmail.com" },
+]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
