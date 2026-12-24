@@ -308,6 +308,26 @@ async def test_a_scenario_that_follows_baseline_moves_with_its_commits(tools, pr
         await scenario("set_follow", ref=main)
 
 
+async def test_prune_frees_an_old_model_and_switch_refuses_it(tools, project):
+    """prune_check lists the stored models nothing needs and writes nothing; prune frees them."""
+
+    async def scenario(action, **arguments) -> dict:
+        return await tools("scenario", session_id="p", action=action, **arguments)
+
+    base = (await scenario("commit", message="Base"))["revision_id"]
+    await _deepen(tools, 11.0)
+    await scenario("commit", message="Deepen J1")
+    check = (await scenario("prune_check"))["prune"]
+    assert [r["revision_id"] for r in check["revisions"]] == [base]
+    assert check["snapshots"] == 1 and check["model_rows"] > 0 and check["runs"] == []
+    assert (await scenario("prune_check"))["prune"]["snapshots"] == 1  # nothing was written
+    done = (await scenario("prune"))["prune"]
+    assert [r["message"] for r in done["revisions"]] == ["Base"]
+    with pytest.raises(ToolError, match="pruned"):
+        await scenario("switch", ref=base, on_dirty="discard")
+    assert (await scenario("prune"))["prune"]["snapshots"] == 0
+
+
 async def test_status_lists_the_saved_objects_unlike_the_base(tools, project):
     """status: changed_objects names what the saved model changed since its base."""
 

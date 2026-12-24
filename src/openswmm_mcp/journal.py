@@ -77,6 +77,7 @@ _BY_ACTION = {
         "check_patch_series": "file",
         "apply_patch_series": "file",
         "merge_check": "read",
+        "prune_check": "read",
     },
     "platform_session": {"list": "read"},
     "platform_model": {"get": "read", "upload": "file"},

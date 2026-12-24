@@ -129,6 +129,8 @@ async def scenario(
         "update_undo",
         "attach",
         "set_follow",
+        "prune_check",
+        "prune",
     ],
     ref: str | None = None,
     to_ref: str | None = None,
@@ -149,6 +151,7 @@ async def scenario(
     method: Literal["rebase", "merge"] = "rebase",
     include_children: bool = False,
     dry_run: bool = False,
+    runs_older_than_days: float | None = None,
     offset: int = 0,
     limit: int = 200,
 ) -> dict:
@@ -163,22 +166,22 @@ async def scenario(
     adopt, for runs of older files; attach(name, content, ref) keeps text with a revision.
     Patches: patch_create(path, ref, to_ref, kinds, ids); check_patch(path); apply_patch(path;
     message commits it; "interactive" and "three_way" take resolutions {"<change>": "keep",
-    "take" or ["value", x]}). match_tolerance > 0 matches nodes and links by location within
-    that distance, in CRS units (two candidates conflict; changes say matched_by and
-    match_distance); write_map (CSV) keeps the matches, for check_patch and apply_patch.
+    "take" or ["value", x]}). match_tolerance > 0 also matches nodes and links by location
+    (CRS units; two candidates conflict); write_map (CSV) keeps the matches.
     Series: patch_create_series(path: a folder, ref: the revision it starts after, to_ref,
-    kinds, ids) writes one patch per revision; check_patch_series(path: the folder) and
-    apply_patch_series(path) take them in chain order, one revision per patch, all or nothing;
-    their changes are numbered as one list for resolutions.
+    kinds, ids) writes a patch per revision; check_patch_series(path) and
+    apply_patch_series(path) take them in order, all or nothing; their changes are numbered as
+    one list for resolutions.
     Combine: merge(ref) merges ref into the model three ways (no ref: the merge in progress);
-    merge_check(ref) says what merge would do, writing nothing;
+    merge_check(ref) checks it, writing nothing;
     resolve(resolutions {"<conflict seq>": "ours", "theirs" or ["value", x]}); then commit.
     update_from(ref="Baseline", targets, method, revisions, include_children, dry_run) carries
     ref's revisions into the scenarios built on it; its resolutions are {"<scenario>:<change
     index>": "scenario", "source" or ["value", x]}. update_undo(ref: a batch).
     set_follow(name, ref; none: off): each new head of ref rebases name (result: "follow").
-    Changes first save the session's edits to the project; switch, revert, apply_patch, merge,
-    resolve and the updates reopen the session when its model changed.
+    prune_check lists stored models nothing needs; prune frees them (runs_older_than_days: also
+    runs that old, off heads). Changes save the session's edits first; model changes reopen
+    the session.
     """
     session = await get_session(ctx, session_id)
     session.require_full("use its history")
@@ -299,6 +302,8 @@ async def scenario(
 
     actions: dict[str, Callable[[History], Any]] = {
         "status": _status,
+        "prune_check": lambda h: {"prune": cat.to_json(h.prune_check(runs_older_than_days))},
+        "prune": lambda h: {"prune": cat.to_json(h.prune(runs_older_than_days))},
         "log": lambda h: _listed(h.log(ref)),
         "refs": lambda h: _listed(h.refs()),
         "compare": lambda h: _listed(h.compare(ref, to_ref)),

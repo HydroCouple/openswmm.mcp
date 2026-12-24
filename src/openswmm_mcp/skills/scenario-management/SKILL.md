@@ -86,6 +86,14 @@ stayed where it was; `update_from` with `dry_run` lists its conflicts to answer.
 `update_undo(ref=<follow's batch>)` takes the follow back. → verify: `refs` shows
 `follows` for the alternative.
 
+## Freeing space
+
+`scenario(action='prune_check')` lists the stored models nothing needs, by
+revision, and the runs off a head or milestone. Show the user the list and ask
+before `prune`; pass `runs_older_than_days` only when they want runs deleted.
+A pruned revision stays in the log but cannot be switched to. → verify: a second
+`prune_check` reports no `snapshots`.
+
 ## Rules
 
 - Never use `mode='force'` or `on_dirty='discard'` unless the user asked for it in

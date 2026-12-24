@@ -119,6 +119,7 @@ that session. The [scenario-management skill](resources.md) walks through it.
 | `journal` | `ref` | The journal's entries one by one: a revision's, or without `ref` the uncommitted ones |
 | `attachments` | `ref`, `name` | Text kept with a revision, such as a map view; `name` picks one kind |
 | `merge_check` | `ref` | What `merge(ref)` would do, writing nothing: its conflicts with the `seq` the merge would give them |
+| `prune_check` | `runs_older_than_days` | What `prune` would free, writing nothing (`prune`: `snapshots`, `revisions`, `model_rows`, `runs`, sizes) |
 | `commit` | `message` | Record the model as a revision; `changed` is false when there was nothing to record |
 | `create` | `name`, `ref`, `message` | Start a scenario |
 | `switch` | `ref`, `on_dirty` | Make a revision the model; `refuse` (the default) or `discard` uncommitted edits |
@@ -138,6 +139,7 @@ that session. The [scenario-management skill](resources.md) walks through it.
 | `update_undo` | `ref` (a batch) | Put the scenarios of an update or a follow back where it found them |
 | `attach` | `name`, `content`, `ref` | Keep text with a revision under a kind, replacing what it had |
 | `set_follow` | `name`, `ref` | Make scenario `name` follow scenario `ref` (usually `Baseline`); no `ref` stops it |
+| `prune` | `runs_older_than_days` | Free the stored models no head, milestone, base, fork point, applied patch, latest update or attachment needs; with `runs_older_than_days`, delete runs that old whose revision is not a head or milestone |
 
 - `ref` names a scenario, a milestone, a revision (its id or first four or more characters)
   or a run.
@@ -183,6 +185,12 @@ that session. The [scenario-management skill](resources.md) walks through it.
   follower's `outcome`. A follower with a conflict, or the open one with unsaved changes, is
   left where it was and listed. A follower that moved takes its own followers along.
   `refs` gives each scenario's `follows`.
+- **Pruning.** A pruned revision keeps its place, message and stored changes in the `log`;
+  `switch`, `revert`, `compare` against anything but its parent, `patch_create`, `merge` and
+  `update_from` that need its model fail with `pruned`. `prune` never deletes a run unless
+  `runs_older_than_days` is given (0: any age), and never one on a head or a milestone or one
+  a kept run started from. Compacting the file is left to `openswmm scenario prune --yes
+  --compact` and SWMMVis.
 - When another program saved the project after the session read it, saving is refused with
   `STALE_OBJECT` rather than undoing that program's change.
 - A commit's author is the server's operating-system user, with the journal as its agent

@@ -54,7 +54,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           repository: HydroCouple/openswmm.engine
-          ref: b72961d09421edb3770479f445f7a4c14275f737
+          ref: b7183594ebf9dc9700f63c2a0d5ed7e81e127ae1
           path: .ci/openswmm.engine
 
       # openswmm.gymnasium is a core dependency (fit metrics for compare) and
