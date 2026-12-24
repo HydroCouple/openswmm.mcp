@@ -12,7 +12,7 @@
 
 ## Overview
 
-**openswmm-mcp** is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server that wraps the [OpenSWMM](https://github.com/HydroCouple/OpenSWMMCore) stormwater engine (v6.0), built with [FastMCP 3.x](https://gofastmcp.com/). It enables LLM clients -- such as Claude, ChatGPT, or any MCP-compatible agent -- to interact with the full SWMM simulation lifecycle through natural language:
+**openswmm-mcp** is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server that wraps the [OpenSWMM](https://github.com/HydroCouple/openswmm.engine) stormwater engine (v6.0), built with [FastMCP 3.x](https://gofastmcp.com/). It enables LLM clients -- such as Claude, ChatGPT, or any MCP-compatible agent -- to interact with the full SWMM simulation lifecycle through natural language:
 
 - **Build** SWMM models programmatically from scratch
 - **Run** simulations with progress reporting
@@ -316,6 +316,6 @@ Apache License, Version 2.0 -- see [LICENSE](LICENSE) for the full text and [NOT
 
 ## Acknowledgments
 
-- [OpenSWMM Engine](https://github.com/HydroCouple/OpenSWMMCore) -- the next-generation SWMM computational engine
+- [OpenSWMM Engine](https://github.com/HydroCouple/openswmm.engine) -- the next-generation SWMM computational engine
 - [FastMCP](https://gofastmcp.com/) -- the Python framework for building MCP servers
 - [US EPA SWMM](https://www.epa.gov/water-research/storm-water-management-model-swmm) -- the original Storm Water Management Model on which OpenSWMM is based
