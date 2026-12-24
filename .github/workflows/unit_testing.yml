@@ -46,13 +46,15 @@ jobs:
       # It must carry catalog schema 2 (every method has an effect), which
       # openswmm_mcp.catalog requires, Solver.open_error_locations,
       # Solver.set_run_writers (SOLVER_DENY names it), History.merge,
-      # update_from and attach (scenario actions) and the particle tracker.
+      # update_from, attach and merge_check, the patch series calls (scenario
+      # actions), matching patches by location, Follow Baseline (set_follow,
+      # follow_report) and the particle tracker.
       # Moving it means rewriting tests/unit/data/describe_snapshot.json.
       - name: Checkout engine
         uses: actions/checkout@v5
         with:
           repository: HydroCouple/openswmm.engine
-          ref: 0ca48700b5a23b6c85f32c076e02d471b92339e2
+          ref: b7183594ebf9dc9700f63c2a0d5ed7e81e127ae1
           path: .ci/openswmm.engine
 
       # openswmm.gymnasium is a core dependency (fit metrics for compare) and

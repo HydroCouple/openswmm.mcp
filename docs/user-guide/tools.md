@@ -63,6 +63,13 @@ features still have explicit boundaries (see below).
   trace file. It tracks the session's own 2D output unless `results_path` names another
   results file, and `close` discards the job. `particle_trace` reads a trace file: the
   one the job wrote, or the one `path` names.
+- **2D rainfall.** `surface2d.rainfall_tags` holds the `[2D_RAINFALL]` rows that give the
+  cells of a region tag their own gage and factor: `inspect(target="surface2d.rainfall_tags",
+  method="items")` lists them, and `call(..., method="set_item", args={"key": "URBAN",
+  "value": {"gage": "RG1", "factor": 0.8}})` sets one before the run. To drive rain during a
+  run, `call(target="surface2d", method="force_rainfall_bulk", args={"values": [...],
+  "cells": [...], "persist": "PERSIST"})` takes rates in m/s for the listed cells, or for
+  every cell without `cells`.
 - **Enums** are passed and returned by name (`"JUNCTION"`, `"PERSIST"`).
 - **Units** follow each catalog member, including fixed SI/temperature units; `describe(..., session_id=...)` and every
   `get` response name them (`ft`, `CFS`, `ft3`, ...).
@@ -102,7 +109,7 @@ that session. The [scenario-management skill](resources.md) walks through it.
 
 | Action | Arguments | What it does |
 |---|---|---|
-| `status` | | The current scenario, its base revision and how the saved model differs from it |
+| `status` | | The current scenario, its base revision and how the saved model differs from it; `changed_objects` lists each object that differs, edits made in QGIS or a script included |
 | `log` | `ref` | A revision and its ancestors, newest first, with message, author and runs |
 | `refs` | | Scenarios and milestones |
 | `compare` | `ref`, `to_ref` | Field-by-field differences; by default from the last commit to the saved model |
@@ -111,6 +118,8 @@ that session. The [scenario-management skill](resources.md) walks through it.
 | `journal_draft` | | A commit message drafted from the edit journal |
 | `journal` | `ref` | The journal's entries one by one: a revision's, or without `ref` the uncommitted ones |
 | `attachments` | `ref`, `name` | Text kept with a revision, such as a map view; `name` picks one kind |
+| `merge_check` | `ref` | What `merge(ref)` would do, writing nothing: its conflicts with the `seq` the merge would give them |
+| `prune_check` | `runs_older_than_days` | What `prune` would free, writing nothing (`prune`: `snapshots`, `revisions`, `model_rows`, `runs`, sizes) |
 | `commit` | `message` | Record the model as a revision; `changed` is false when there was nothing to record |
 | `create` | `name`, `ref`, `message` | Start a scenario |
 | `switch` | `ref`, `on_dirty` | Make a revision the model; `refuse` (the default) or `discard` uncommitted edits |
@@ -119,26 +128,49 @@ that session. The [scenario-management skill](resources.md) walks through it.
 | `journal_append`, `journal_undo`, `journal_redo` | `message`, `kinds`, `ids` | Note an edit for the next commit message |
 | `enable`, `adopt` | | Start history in an older project; give its runs revisions |
 | `patch_create` | `path`, `ref`, `to_ref`, `kinds`, `ids` | Write a `.swmmpatch` file |
-| `check_patch` | `path`, `mode`, `reverse`, `resolutions` | Report what applying it would do |
+| `check_patch` | `path`, `mode`, `reverse`, `resolutions`, `match_tolerance`, `write_map` | Report what applying it would do |
 | `apply_patch` | the same, and `message` | Apply it, and commit it when `message` is given |
+| `patch_create_series` | `path` (a folder), `ref`, `to_ref`, `kinds`, `ids` | Write one `.swmmpatch` file per revision after `ref` |
+| `check_patch_series` | `path` (the folder), `mode`, `reverse`, `resolutions`, `match_tolerance` | Report what applying the series would do, patch by patch |
+| `apply_patch_series` | the same | Apply it as one revision per patch, all or nothing |
 | `merge` | `ref` | Combine another revision into the model, three ways; without `ref`, the merge in progress |
 | `resolve` | `resolutions` | Answer conflicts of the merge; the last answer writes the combined model |
 | `update_from` | `ref`, `targets`, `method`, `revisions`, `include_children`, `dry_run`, `message`, `resolutions` | Carry a scenario's new revisions into the scenarios built on it |
-| `update_undo` | `ref` (a batch) | Put the scenarios of an update back where it found them |
+| `update_undo` | `ref` (a batch) | Put the scenarios of an update or a follow back where it found them |
 | `attach` | `name`, `content`, `ref` | Keep text with a revision under a kind, replacing what it had |
+| `set_follow` | `name`, `ref` | Make scenario `name` follow scenario `ref` (usually `Baseline`); no `ref` stops it |
+| `prune` | `runs_older_than_days` | Free the stored models no head, milestone, base, fork point, applied patch, latest update or attachment needs; with `runs_older_than_days`, delete runs that old whose revision is not a head or milestone |
 
 - `ref` names a scenario, a milestone, a revision (its id or first four or more characters)
   or a run.
 - The session's edits are in memory. Every action from `commit` down first saves them to
   the project; the others leave the file as it is and return `"unsaved_edits": true`.
-- `switch`, `revert`, `apply_patch`, `merge`, `resolve`, `update_from` and `update_undo`
-  can give the session another model; it is then reopened and its results are gone. They
+- `switch`, `revert`, `apply_patch`, `apply_patch_series`, `merge`, `resolve`, `update_from`
+  and `update_undo` can give the session another model; it is then reopened and its results are gone. They
   are refused while a simulation is running, but for a `dry_run` and a `merge` without `ref`.
 - **Merging.** `merge(ref)` takes every change only one side made since the common
   ancestor and returns the rest as `conflicts`, each with a `seq`. Answer them with
   `resolve` and `{"<seq>": "ours"}`, `"theirs"` or `["value", x]`. Once none is open the
   combined model is the working copy, and `commit` records it as a merge. To give a merge
   up, `switch` to the current scenario with `on_dirty="discard"`.
+- **Patch series.** `patch_create_series` follows the first parents from `to_ref` (default:
+  the last commit) back to `ref` and writes `0001-<message>.swmmpatch`, `0002-…` into the
+  folder, each with its revision's message as its title and its author; a revision with
+  nothing left after `kinds` and `ids` is listed as `skipped`. The files are ordinary
+  patches, ordered by where each starts, not by name. `apply_patch_series` checks every
+  patch and loads each result before it writes anything, then commits one revision per
+  patch; its `changes` are numbered as one list, and `resolutions` use those numbers. A
+  patch the project's history already applied on this line is `already`, so applying a
+  series twice writes nothing the second time. The log names each patch's own author as
+  `patch_author`.
+- **Matching by location.** A patch names objects by the IDs of the project it was made in.
+  With `match_tolerance` above 0, a node or link this project names otherwise is found where
+  it lies, within that distance in the project's coordinate units: a node by the one node
+  that near, a link by the one link joining its end nodes. Two candidates, or a node the
+  patch adds that near an existing one, are a conflict that lists them, never a guess. Each
+  change gives `matched_by` (`id`, `map` or `location`) and `match_distance`. `write_map`
+  writes the matches to a CSV file to review. Patches written before the engine could match
+  apply by ID as before.
 - **Updating scenarios.** `update_from` gives each scenario built on `ref` (default
   `Baseline`) one new revision holding the source's changes and its own, by `method`
   `"rebase"` (the default) or `"merge"`. `targets` names the scenarios, `revisions` only
@@ -146,6 +178,19 @@ that session. The [scenario-management skill](resources.md) walks through it.
   with `dry_run` first: each scenario's `changes` carry an `index`, and a conflict is
   answered with `{"<scenario>:<index>": "scenario"}`, `"source"` or `["value", x]`. The
   result's `batch` is what `update_undo` takes back.
+- **Following Baseline.** After `set_follow(name="Alt A", ref="Baseline")`, each new head of
+  Baseline, by `commit`, `revert`, `apply_patch`, `apply_patch_series` or `update_from`,
+  rebases Alt A onto it in the same call, as `update_from` would. That action's result then
+  has `follow`: its `batch` (`follow:<n>`, which `update_undo` takes back) and each
+  follower's `outcome`. A follower with a conflict, or the open one with unsaved changes, is
+  left where it was and listed. A follower that moved takes its own followers along.
+  `refs` gives each scenario's `follows`.
+- **Pruning.** A pruned revision keeps its place, message and stored changes in the `log`;
+  `switch`, `revert`, `compare` against anything but its parent, `patch_create`, `merge` and
+  `update_from` that need its model fail with `pruned`. `prune` never deletes a run unless
+  `runs_older_than_days` is given (0: any age), and never one on a head or a milestone or one
+  a kept run started from. Compacting the file is left to `openswmm scenario prune --yes
+  --compact` and SWMMVis.
 - When another program saved the project after the session read it, saving is refused with
   `STALE_OBJECT` rather than undoing that program's change.
 - A commit's author is the server's operating-system user, with the journal as its agent

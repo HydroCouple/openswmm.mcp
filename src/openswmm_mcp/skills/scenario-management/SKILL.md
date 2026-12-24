@@ -24,8 +24,10 @@ first saves the session's edits to the working copy.
    open the project in a new session. → verify: `files.project` names the file.
 
 2. **Read where you are.** `scenario(session_id='p', action='status')` gives the
-   current scenario, its base revision and how many objects differ from it.
-   `unsaved_edits` means the session holds edits the project does not.
+   current scenario, its base revision and how many objects differ from it;
+   `changed_objects` names them, with the tables that changed and when, edits
+   made in QGIS or a script included. `unsaved_edits` means the session holds
+   edits the project does not.
    → verify: if `dirty` is true and you did not make those edits, ask before
    going on: someone else may be working in this file.
 
@@ -50,6 +52,8 @@ first saves the session's edits to the working copy.
 
 7. **Hand it over.** `scenario(action='patch_create', path='upsize.swmmpatch',
    ref='Baseline', to_ref='upsized-trunk')` writes the change as a patch;
+   `scenario(action='patch_create_series', path='upsize-series', ref=<revision>)`
+   writes one patch per revision after it into a folder, each keeping its message;
    `export(path='history.json', format='prov')` writes the history as PROV-JSON.
 
 ## Applying a patch
@@ -62,6 +66,33 @@ first saves the session's edits to the working copy.
    the patch's old value, the model's value and the patch's new value) and ask.
    Pass the answers as `resolutions={'<change number>': 'keep' or 'take'}` with
    `mode='interactive'`. → verify: `applied` is true and `refused` is null.
+4. A folder of patches is a series: `check_patch_series` and `apply_patch_series`
+   take `path=<folder>` and work as above, one revision per patch, all or nothing.
+   Their `changes` are numbered as one list across the patches; answer by those
+   numbers. → verify: `refused` is null and `written` counts the new revisions.
+5. When the project names the patch's nodes and links otherwise (another export
+   of the same network), add `match_tolerance=<distance in the project's units>`
+   to find them where they lie, and `write_map='ids.csv'` to keep the matches for
+   the user to review. Show any "ambiguous match" conflict to the user; never
+   raise the tolerance to make one go away. → verify: each change's `matched_by`.
+
+## Keeping an alternative on Baseline
+
+`scenario(action='set_follow', name='upsized-trunk', ref='Baseline')` makes the
+alternative follow Baseline: each Baseline commit (or revert, applied patch or
+update) rebases it in the same call. Read the result's `follow`: tell the user
+which followers moved, and show any `conflict` or `commit_first` follower, which
+stayed where it was; `update_from` with `dry_run` lists its conflicts to answer.
+`update_undo(ref=<follow's batch>)` takes the follow back. → verify: `refs` shows
+`follows` for the alternative.
+
+## Freeing space
+
+`scenario(action='prune_check')` lists the stored models nothing needs, by
+revision, and the runs off a head or milestone. Show the user the list and ask
+before `prune`; pass `runs_older_than_days` only when they want runs deleted.
+A pruned revision stays in the log but cannot be switched to. → verify: a second
+`prune_check` reports no `snapshots`.
 
 ## Rules
 

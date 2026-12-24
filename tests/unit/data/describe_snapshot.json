@@ -670,6 +670,7 @@
    "NODE": 0,
    "PATTERN": 15,
    "POLLUTANT": 14,
+   "RAINFALL_2D": 22,
    "RDII_ASSIGN": 9,
    "SNOWPACK": 12,
    "STREET": 18,
@@ -3087,6 +3088,7 @@
     "force_evap(idx: int, value: float, mode: SurfaceForcingMode = \u2026, persist: ForcingPersist = \u2026) -> None via call",
     "force_evap_uniform(value: float, mode: SurfaceForcingMode = \u2026, persist: ForcingPersist = \u2026) -> None via call",
     "force_rainfall(idx: int, value: float, mode: SurfaceForcingMode = \u2026, persist: ForcingPersist = \u2026) -> None via call",
+    "force_rainfall_bulk(values: npt.ArrayLike, cells: npt.ArrayLike | None = \u2026, mode: SurfaceForcingMode = \u2026, persist: ForcingPersist = \u2026) -> None via call",
     "force_rainfall_uniform(value: float, mode: SurfaceForcingMode = \u2026, persist: ForcingPersist = \u2026) -> None via call",
     "get_cell_neighbours(idx: int) -> tuple[int, ...] via inspect",
     "get_cell_vertex_count(idx: int) -> int via inspect",
@@ -3212,6 +3214,7 @@
      "curb_lengths",
      "loadings"
     ],
+    "rainfall_tags": [],
     "snow": [
      "options"
     ]
@@ -3261,6 +3264,15 @@
     "set_coverage(scope: CellScope, landuses: Mapping[str, float], tag: str = \u2026, cell: int = \u2026) -> None via call",
     "set_curb_length(scope: CellScope, length: float, tag: str = \u2026, cell: int = \u2026) -> None via call",
     "set_loading(scope: CellScope, species: str, value: float, tag: str = \u2026, cell: int = \u2026) -> None via call"
+   ]
+  },
+  "surface2d.rainfall_tags": {
+   "fields": [],
+   "methods": [
+    "delete_item(key: str) -> None via call",
+    "get_item(key: str) -> Rainfall2DRow via inspect",
+    "items() -> list[tuple[str, Rainfall2DRow]] via inspect",
+    "set_item(key: str, value: Rainfall2DRow) -> None via call"
    ]
   },
   "surface2d.snow": {
