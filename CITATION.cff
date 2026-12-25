@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 type: software
-title: "OpenSWMM MCP Server: Connecting AI Assistants to Open-Source SWMM6 Stormwater Modeling"
+title: "OpenSWMM MCP Server: Connecting AI Assistants to Open-Source SWMM6"
 message: "If you use OpenSWMM MCP Server, developed by HydroCouple, please cite the version you used as below."
 abstract: >-
   OpenSWMM MCP Server, developed by HydroCouple, lets AI assistants that
