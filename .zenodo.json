@@ -1,0 +1,37 @@
+{
+  "title": "OpenSWMM MCP Server",
+  "upload_type": "software",
+  "description": "<p>OpenSWMM MCP Server, developed by HydroCouple (<a href=\"https://github.com/HydroCouple/openswmm.mcp\">github.com/HydroCouple/openswmm.mcp</a>), lets AI assistants that support the Model Context Protocol build, run and analyze stormwater models with the OpenSWMM Engine. It offers tools for editing models, running simulations, reading results and comparing alternatives.</p>",
+  "creators": [
+    {
+      "name": "Buahin, Caleb",
+      "orcid": "0000-0002-9859-2264"
+    }
+  ],
+  "license": "apache-2.0",
+  "keywords": [
+    "stormwater",
+    "urban drainage",
+    "hydrology",
+    "hydraulics",
+    "SWMM",
+    "Model Context Protocol",
+    "AI agents"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/HydroCouple/openswmm.mcp",
+      "relation": "isSupplementTo",
+      "resource_type": "software"
+    },
+    {
+      "identifier": "https://www.hydrocouple.org/openswmm.mcp/",
+      "relation": "isDocumentedBy"
+    },
+    {
+      "identifier": "https://github.com/HydroCouple/openswmm.engine",
+      "relation": "requires",
+      "resource_type": "software"
+    }
+  ]
+}

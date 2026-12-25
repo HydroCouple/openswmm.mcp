@@ -8,6 +8,8 @@ OpenSWMM MCP Server is built on the [openswmm.engine](https://github.com/HydroCo
 
 ## Contributors
 
+- **Corinne Wiesner-Friedman** ([@corinne-wf-home](https://github.com/corinne-wf-home)) -- Provenance ledger: sources, locate and tally tools, and the model-provenance skill.
+
 ## AI-Assisted Development
 
 Portions of the OpenSWMM MCP server codebase were developed with the assistance of:
