@@ -2,9 +2,9 @@
 
 OpenSWMM MCP Server is built on the [openswmm.engine](https://github.com/HydroCouple/openswmm.engine) and the [FastMCP](https://gofastmcp.com/) framework by the contributors listed below.
 
-## Project Lead
+## Architect and Director
 
-- **Caleb Buahin** @cbuahin -- Project lead, architect, and primary developer of the OpenSWMM MCP server (FastMCP integration, tool design, session management, authentication, CI/CD).
+- **Caleb Buahin** @cbuahin -- Architect and primary developer of the OpenSWMM MCP server (FastMCP integration, tool design, session management, authentication, CI/CD).
 
 ## Contributors
 
