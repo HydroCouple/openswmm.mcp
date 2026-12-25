@@ -526,7 +526,16 @@ def test_every_history_method_is_reached():
     methods = {m for m in vars(History) if not m.startswith("_")}
     # export(format=...); follow_report is in the results of the actions that start a follow,
     # since each action opens the project anew; dirty is status's changed_objects.
-    assert methods - actions == {"export_inp", "export_prov", "follow_report", "dirty"}
+    # Not offered on purpose: export_project writes a copy of the whole project, to send or
+    # archive, which is the user's to do. rename and delete can become actions once the oldest
+    # engine this package accepts has them.
+    left_out = {"export_project", "rename", "delete"}
+    assert methods - actions - left_out == {
+        "export_inp",
+        "export_prov",
+        "follow_report",
+        "dirty",
+    }
     assert actions <= methods
     assert set(journal._BY_ACTION["scenario"]) <= actions and set(module._NEEDS) <= actions
     assert GeoPackage  # History needs a build with GeoPackage support
