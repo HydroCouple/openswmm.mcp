@@ -527,9 +527,9 @@ def test_every_history_method_is_reached():
     # export(format=...); follow_report is in the results of the actions that start a follow,
     # since each action opens the project anew; dirty is status's changed_objects.
     # Not offered on purpose: export_project writes a copy of the whole project, to send or
-    # archive, which is the user's to do. rename and delete can become actions once the oldest
-    # engine this package accepts has them.
-    left_out = {"export_project", "rename", "delete"}
+    # archive, which is the user's to do; export_project_check reports what it would hold.
+    # rename and delete can become actions once the oldest engine this package accepts has them.
+    left_out = {"export_project", "export_project_check", "rename", "delete"}
     assert methods - actions - left_out == {
         "export_inp",
         "export_prov",
