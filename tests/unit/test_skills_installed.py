@@ -539,7 +539,8 @@ async def test_a_skill_that_fails_a_check_is_not_served(case, home, log, output_
         entries = await listing(client, output_dir)
         with pytest.raises(Exception, match="Unknown skill"):
             await client.read_resource(f"swmm://skills/{NAME}")
-        with pytest.raises(Exception, match="rendering prompt use_skill"):  # FastMCP's words
+        # FastMCP 3.2 reports its own words here; 3.4 passes the server's words through.
+        with pytest.raises(Exception, match="rendering prompt use_skill|Unknown skill"):
             await client.get_prompt("use_skill", {"skill_name": NAME})
     # The bundled skills and the sound component are served; the spoiled one is not.
     assert installed_names(entries) == ["org.example.sound/still-served"]
