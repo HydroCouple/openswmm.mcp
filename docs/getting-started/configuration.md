@@ -46,6 +46,26 @@ A refused tool call (a missing argument, a lifecycle phase, an unknown field)
 is logged as one line rather than a traceback; the client receives the reason
 as the tool error.
 
+## Installed skills
+
+Besides its bundled skills, the server serves the skills that SWMMVis installed
+from the HydroCouple Registry into the per-user component folder:
+
+| Platform | Folder |
+|---|---|
+| macOS | `~/Library/Application Support/hydrocouple/components` |
+| Linux | `${XDG_DATA_HOME:-~/.local/share}/hydrocouple/components` |
+| Windows | `%LOCALAPPDATA%\hydrocouple\components` |
+
+Set `HYDROCOUPLE_COMPONENTS_HOME` to read another folder; SWMMVis uses the same
+variable. The server only reads the folder, each time skills are listed or
+loaded, so no restart is needed after an install. A folder that does not exist
+is not an error. An installed skill that fails a check is left out and the
+reason is logged. One check is that the component's manifest and the skill's
+`SKILL.md` still have the size and SHA-256 that SWMMVis recorded when it
+installed them, so a skill edited in place is no longer served. See
+[Resources](../user-guide/resources.md).
+
 ## Claude Desktop
 
 Add the server to `claude_desktop_config.json` (on macOS in

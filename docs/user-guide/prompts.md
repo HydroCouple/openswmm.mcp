@@ -144,7 +144,9 @@ citation after every number, and verifies it until every claim matches. See
 
 ### `use_skill`
 
-Load a bundled skill's instructions.
+Load a skill's instructions: a bundled skill, or one installed from the
+HydroCouple Registry (named `<id>/<skill-name>`), whose text comes under a
+notice that says it is third-party.
 
 | Parameter | Type | Description |
 |---|---|---|
