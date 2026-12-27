@@ -146,7 +146,7 @@ citation after every number, and verifies it until every claim matches. See
 
 Load a skill's instructions: a bundled skill, or one installed from the
 HydroCouple Registry (named `<id>/<skill-name>`), whose text comes under a
-notice that says it is third-party.
+notice that says whose it is.
 
 | Parameter | Type | Description |
 |---|---|---|

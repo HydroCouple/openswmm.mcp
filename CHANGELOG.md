@@ -35,9 +35,9 @@ version is now `0.2.0.dev0`.
   component folder that SWMMVis installs into (`HYDROCOUPLE_COMPONENTS_HOME`, or the
   platform's per-user data folder) and serves the skills in it beside the bundled ones. An
   installed skill is named `<id>/<skill-name>`, so it can never replace a bundled skill, and
-  its text comes under a notice that says it is third-party, with its author, source and
-  tier. It is served only when its receipt, manifest and `SKILL.md` pass the server's checks,
-  among them that the manifest and `SKILL.md` still have the size and SHA-256 the receipt
+  its text comes under a notice with its author, source and tier, which calls it
+  third-party unless HydroCouple released it (tier `official` or `bundled`). It is served
+  only when its receipt, manifest and `SKILL.md` pass the server's checks, among them that the manifest and `SKILL.md` still have the size and SHA-256 the receipt
   records for them; anything else is left out and the reason is logged. The server only
   reads the folder.
 - `swmm://skills` shows each skill's `source`, `tier`, `id`, `version` and `vendor`, and

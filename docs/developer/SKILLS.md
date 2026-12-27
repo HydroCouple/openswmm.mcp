@@ -131,8 +131,9 @@ Other rules:
   receipt has the latest `installedAt` is served and the others are logged as
   ignored.
 - **Label.** The text of an installed skill is served under a notice that says
-  it is third-party and installed from the HydroCouple Registry, with its
-  component id, version, author, source repository, tier and install time.
+  it was installed from the HydroCouple Registry, with its component id,
+  version, author, source repository, tier and install time. The notice calls
+  a `verified` or `community` skill third-party.
   Nothing is added after the text. Bundled skills are served unchanged.
 - **Listing.** An installed entry has `source` `installed` and adds
   `repository` and `installed_at`; its `tier` and `repository` come from the
@@ -199,7 +200,7 @@ evolves.
 - They ship in the wheel automatically and are exposed over MCP as resources +
   a prompt.
 - Skills installed from the HydroCouple Registry are read from the per-user
-  component folder and served beside them, named `<id>/<skill-name>` and marked
-  third-party.
+  component folder and served beside them, named `<id>/<skill-name>`, under a
+  notice that says whose they are.
 - For native agent auto-discovery, distribute the server as a plugin whose
   `skills/` points at the same directory.

@@ -172,7 +172,7 @@ Claude: [open_model(session_id="upsize")]
 | `swmm://catalog/{target}` | Fields and methods of one target |
 | `swmm://sessions` | Open sessions |
 | `swmm://session/{id}/summary` | Counts, options, time window and files of one session |
-| `swmm://skills`, `swmm://skills/{name}` | Bundled skills, and skills installed from the HydroCouple Registry (third-party, named `{id}/{name}`) |
+| `swmm://skills`, `swmm://skills/{name}` | Bundled skills, and skills installed from the HydroCouple Registry (named `{id}/{name}`) |
 | `swmm://ontology/context` | The water ontology's agent context |
 
 ## Available Prompts

@@ -41,9 +41,12 @@ MANIFEST_SCHEMA = "hydrocouple.component/1"
 TIERS = {
     "built-in": "part of the engine or SWMMVis",
     "bundled": "first-party, shipped with the installers",
+    "official": "first-party; HydroCouple releases it on its own",
     "verified": "third-party; the registry checked this version",
     "community": "third-party; the registry lists it and did not check its text",
 }
+#: The tiers of third-party components. The notice above such a skill's text says so.
+THIRD_PARTY = ("verified", "community")
 MAX_RECEIPT_BYTES = 1 << 20  # it lists every installed file of the component
 MAX_MANIFEST_BYTES = 1 << 20  # the registry's own limit for a manifest
 MAX_SKILL_BYTES = 256 * 1024

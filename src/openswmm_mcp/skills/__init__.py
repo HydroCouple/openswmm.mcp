@@ -11,7 +11,8 @@ them. They are read from the per-user component folder
 an install or a removal needs no restart, and nothing outside this package is
 read at import. An installed skill is always named ``<component id>/<skill>``:
 it can never take the name of a bundled skill. Its text is served under a
-notice that says it is third-party.
+notice that says whose it is, and that it is third-party unless HydroCouple
+released it.
 
 Because MCP has no native "skill" primitive, skills are surfaced two ways:
 
@@ -114,13 +115,14 @@ def _discover() -> dict[str, dict]:
 _SKILLS = _discover()
 
 
-def _third_party(skill: dict) -> str:
+def _with_notice(skill: dict) -> str:
     """An installed skill's text under a notice that says whose it is.
 
     Nothing is added after the text, so no line in it can pass for the server's own.
     """
+    kind = "Third-party" if skill["tier"] in installed.THIRD_PARTY else "Installed"
     return (
-        "> **Third-party skill.** This text did not come with the OpenSWMM MCP server. It was "
+        f"> **{kind} skill.** This text did not come with the OpenSWMM MCP server. It was "
         "installed on this computer from the HydroCouple Registry and is passed on as its "
         "author wrote it. Everything after this notice is that text.\n"
         ">\n"
@@ -147,7 +149,7 @@ def _installed() -> dict[str, dict]:
             continue
         meta = _parse_frontmatter(skill["text"])
         skill.update(name=name, description=meta["description"], source="installed")
-        skill["body"] = _third_party(skill)
+        skill["body"] = _with_notice(skill)
         skills[name] = skill
     for level, lines in ((logging.WARNING, refused), (logging.INFO, ignored)):
         for line in lines:
@@ -192,7 +194,7 @@ def build_skills_server(tools: Collection[str], toolsets: Collection[str]) -> Fa
         """Index of the skills: name, description, source and tier.
 
         ``source`` is ``package`` for a skill bundled with this server (tier ``built-in``)
-        and ``installed`` for a third-party skill the user installed from the HydroCouple
+        and ``installed`` for a skill the user installed from the HydroCouple
         Registry, which also shows its component id, version, vendor and repository.
         ``unavailable`` names the tools and toolsets a skill needs that this server lacks.
         """
@@ -207,7 +209,7 @@ def build_skills_server(tools: Collection[str], toolsets: Collection[str]) -> Fa
 
     @skills_mcp.resource("swmm://skills/{component_id}/{skill_name}")
     async def get_installed_skill(component_id: str, skill_name: str) -> str:
-        """Return the ``SKILL.md`` body of an installed skill, marked as third-party."""
+        """Return the ``SKILL.md`` body of an installed skill, under a notice of its source."""
         return _body(f"{component_id}/{skill_name}")
 
     @skills_mcp.prompt()

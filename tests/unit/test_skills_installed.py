@@ -241,6 +241,22 @@ async def test_installed_text_is_labelled_third_party(home, log, output_dir):
     assert bundled_prompt.messages[0].content.text == bundled
 
 
+async def test_an_official_skill_is_served_and_not_called_third_party(home, log, output_dir):
+    folder = install(home, tier="official")
+    original = (folder / "rain-check" / "SKILL.md").read_bytes().decode("utf-8")
+    async with Client(build_server()) as client:
+        entries = await listing(client, output_dir)
+        text = await served(client, output_dir, NAME)
+    assert installed_names(entries) == [NAME]
+    assert entries[-1]["tier"] == "official"
+    notice, _, rest = text.partition("\n\n")
+    assert notice.startswith("> **Installed skill.** This text did not come with the OpenSWMM")
+    assert "Tier: official (first-party" in notice
+    assert "third-party" not in notice.lower()
+    assert rest == original
+    assert log == []
+
+
 def _no_receipt(folder, _):
     (folder / "receipt.json").unlink()
 
@@ -383,7 +399,7 @@ REFUSALS = {
         "receipt.json is for another id or version than its folders name",
     ),
     "receipt_with_an_unknown_tier": (
-        lambda f, _: change(f / "receipt.json", tier="official"),
+        lambda f, _: change(f / "receipt.json", tier="gold"),
         "receipt.json states no known tier",
     ),
     "receipt_with_a_tier_that_is_not_text": (
