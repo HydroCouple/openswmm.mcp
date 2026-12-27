@@ -220,7 +220,8 @@ async def test_an_installed_skill_is_listed_with_its_source_and_tier(home, log, 
 
 async def test_installed_text_is_labelled_third_party(home, log, output_dir):
     folder = install(home, tier="verified")
-    original = (folder / "rain-check" / "SKILL.md").read_text(encoding="utf-8")
+    # The file's own bytes: a text-mode read would hide the line endings Windows wrote.
+    original = (folder / "rain-check" / "SKILL.md").read_bytes().decode("utf-8")
     async with Client(build_server()) as client:
         text = await served(client, output_dir, NAME)
         prompt = await client.get_prompt("use_skill", {"skill_name": NAME})
