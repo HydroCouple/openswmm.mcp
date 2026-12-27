@@ -31,6 +31,20 @@ version is now `0.2.0.dev0`.
 
 ### Added
 
+- **Skills installed from the HydroCouple Registry.** The server reads the per-user
+  component folder that SWMMVis installs into (`HYDROCOUPLE_COMPONENTS_HOME`, or the
+  platform's per-user data folder) and serves the skills in it beside the bundled ones. An
+  installed skill is named `<id>/<skill-name>`, so it can never replace a bundled skill, and
+  its text comes under a notice that says it is third-party, with its author, source and
+  tier. It is served only when its receipt, manifest and `SKILL.md` pass the server's checks,
+  among them that the manifest and `SKILL.md` still have the size and SHA-256 the receipt
+  records for them; anything else is left out and the reason is logged. The server only
+  reads the folder.
+- `swmm://skills` shows each skill's `source`, `tier`, `id`, `version` and `vendor`, and
+  `unavailable` when a skill names tools or toolsets the running server does not have.
+- `scripts/skills_manifest.py` writes the HydroCouple component manifest that lists the
+  bundled skills as one skill pack, `org.hydrocouple.openswmm.mcp.skills`. The tools and
+  toolsets each skill names are declared in `src/openswmm_mcp/skills/component.json`.
 - **Merging and updating scenarios.** `scenario` gains `merge` and `resolve` (combine another
   revision into the model three ways and answer its conflicts, then `commit`), `update_from`
   and `update_undo` (carry a scenario's new revisions into the scenarios built on it, by

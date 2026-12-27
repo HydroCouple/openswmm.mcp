@@ -28,6 +28,8 @@ tests/
     test_scenario.py            # scenarios, revisions and patches of a project
     test_workflows.py           # open/run/report/timeseries/compare/export/save/session/edit/call
     test_code_and_resources.py  # run_python, resources, prompts, skills name only real tools/fields
+    test_skills_installed.py    # skills in the per-user component folder: checks, names, label
+    test_skills_manifest.py     # each bundled skill's declared tools; the registry manifest
     test_gym_*.py               # gym config/registry/store/envs/jobs/runs/scoring
     test_auth.py                # OAuth, JWT, MultiAuth, stdio bypass
 ```

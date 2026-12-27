@@ -1,0 +1,72 @@
+{
+  "id": "org.hydrocouple.openswmm.mcp.skills",
+  "caption": "OpenSWMM MCP skills",
+  "description": "The assistant skills that ship with the OpenSWMM MCP server: step-by-step instructions an AI assistant follows with the server's tools for capacity assessment, calibration, operational optimization, scenario management, verified narratives and model provenance. They are part of the openswmm.mcp package, so there is nothing to install.",
+  "vendor": "HydroCouple",
+  "skills": {
+    "calibrate-model": {
+      "toolsets": ["gym", "platform"],
+      "tools": [
+        "compare",
+        "get",
+        "gym_config",
+        "gym_describe",
+        "gym_job",
+        "gym_score",
+        "open_model",
+        "platform_finding",
+        "platform_model",
+        "platform_study",
+        "report",
+        "run",
+        "save"
+      ]
+    },
+    "capacity-assessment": {
+      "toolsets": [],
+      "tools": [
+        "describe",
+        "export",
+        "find",
+        "get",
+        "inspect",
+        "open_model",
+        "report",
+        "run",
+        "session",
+        "timeseries"
+      ]
+    },
+    "model-provenance": {
+      "toolsets": ["ledger"],
+      "tools": ["locate", "sources"]
+    },
+    "operational-optimization": {
+      "toolsets": ["gym", "platform"],
+      "tools": [
+        "call",
+        "find",
+        "get",
+        "gym_config",
+        "gym_describe",
+        "gym_job",
+        "gym_score",
+        "open_model",
+        "platform_finding",
+        "platform_model",
+        "platform_study",
+        "run",
+        "save",
+        "set"
+      ]
+    },
+    "scenario-management": {
+      "toolsets": [],
+      "tools": ["compare", "edit", "export", "open_model", "save", "scenario", "set"]
+    },
+    "verified-narrative": {
+      "toolsets": ["ledger"],
+      "tools": ["open_model", "run", "session", "tally"]
+    }
+  }
+}

@@ -216,6 +216,14 @@ openswmm_mcp.skills
    :undoc-members:
    :show-inheritance:
 
+openswmm_mcp.skills.installed
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: openswmm_mcp.skills.installed
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
 openswmm_mcp._util.validation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
