@@ -63,7 +63,7 @@ mapping.
 - **Resources** for the engine catalog (`swmm://catalog`, `swmm://catalog/{target}`),
   sessions and bundled skills
 - **Workflow prompts and bundled skills** for capacity assessment, calibration, operational optimization, scenario management, verified narratives and model provenance
-- **OAuth/JWT authentication** for HTTP transport via `fastmcp[auth]`
+- **OAuth/JWT authentication** for HTTP transport, with `fastmcp`'s own providers
 - **Progress reporting** for long runs and **multi-session management**
 
 ## Installation
@@ -72,7 +72,7 @@ mapping.
 pip install openswmm-mcp
 ```
 
-Authentication support is included by default through the `fastmcp[auth]` dependency. To install with development and documentation extras:
+Authentication needs no extra: `fastmcp` includes it. To install with development and documentation extras:
 
 ```bash
 pip install "openswmm-mcp[dev,docs]"

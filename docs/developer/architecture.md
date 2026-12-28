@@ -30,9 +30,13 @@ openswmm_mcp.provenance   who a run or a commit is recorded for; local run manif
 
 `server.build_server(settings)` creates the FastMCP instance, registers the
 core tools, adds the gym, platform and ledger tools when
-`OPENSWMM_MCP_TOOLSETS` includes them, adds `run_python` when `OPENSWMM_MCP_ENABLE_PYTHON=true` on stdio, and mounts
-the resource, prompt and skill sub-servers (no namespaces, so names stay
+`OPENSWMM_MCP_TOOLSETS` includes them, adds `run_python` when `OPENSWMM_MCP_ENABLE_PYTHON=true` on stdio, registers
+the resources, and mounts the prompt and skill sub-servers (no namespaces, so names stay
 short). `server.mcp` is the instance built from the environment at import.
+
+Whatever reads shared state (`get_session_manager(ctx)` and the like) is registered on
+the root server and never on a mounted one: FastMCP gives a mounted server's tools an
+empty `ctx.lifespan_context`, not the root's.
 
 ## Sessions
 

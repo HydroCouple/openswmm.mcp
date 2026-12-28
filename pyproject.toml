@@ -27,7 +27,8 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Hydrology",
 ]
 dependencies = [
-    "fastmcp[auth]>=3.2,<4",
+    # No extra for authentication: fastmcp 3 has none, its base install includes it.
+    "fastmcp>=3.2,<4",
     "pydantic>=2.0",
     "pydantic-settings>=2.0",
     "numpy>=1.21",

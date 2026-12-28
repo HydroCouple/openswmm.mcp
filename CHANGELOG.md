@@ -208,6 +208,9 @@ version is now `0.2.0.dev0`.
 
 ### Fixed
 
+- The package asks for `fastmcp`, not `fastmcp[auth]`: fastmcp 3 has no such extra, so pip
+  warned about it on every install. The authentication providers come with fastmcp itself.
+  Reported by @razaali10 in #2.
 - The server tells clients its own version; it gave FastMCP's.
 - **Deleting a curve, series or pattern still in use** names the objects that use it and goes
   on with the other ids, instead of failing the whole call with "Unknown error". A property
