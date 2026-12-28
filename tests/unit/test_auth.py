@@ -8,7 +8,7 @@ from openswmm_mcp.auth import create_auth
 from openswmm_mcp.config import ServerSettings
 
 # ---------------------------------------------------------------------------
-# Basic transport / config tests (no auth extras needed)
+# Basic transport / config tests (no auth providers needed)
 # ---------------------------------------------------------------------------
 
 
@@ -49,7 +49,7 @@ class TestAuthHttpNoConfig:
 
 
 # ---------------------------------------------------------------------------
-# JWT / OAuth tests -- skip if fastmcp[auth] is not installed
+# JWT / OAuth tests -- skip if fastmcp has no auth providers
 # ---------------------------------------------------------------------------
 
 try:
@@ -63,7 +63,7 @@ except ImportError:
 
 needs_auth_extras = pytest.mark.skipif(
     not _HAS_AUTH,
-    reason="fastmcp[auth] extras not installed",
+    reason="fastmcp has no auth providers",
 )
 
 
@@ -110,7 +110,7 @@ class TestAuthOAuth:
 @needs_auth_extras
 class TestAuthImportError:
     def test_jwt_without_extras_raises(self, monkeypatch):
-        """If auth extras are missing and JWT is requested, ImportError is raised."""
+        """If the providers are missing and JWT is requested, ImportError says what to install."""
         import openswmm_mcp.auth as auth_module
 
         # Temporarily force the _HAS_AUTH_EXTRAS flag to False
@@ -120,5 +120,5 @@ class TestAuthImportError:
             transport="http",
             jwt_jwks_url="https://example.com/.well-known/jwks.json",
         )
-        with pytest.raises(ImportError, match="fastmcp"):
+        with pytest.raises(ImportError, match=r"pip install -U 'fastmcp>=3\.2"):
             create_auth(settings)

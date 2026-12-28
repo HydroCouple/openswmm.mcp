@@ -9,7 +9,8 @@ pip install openswmm.mcp
 ```
 
 This installs the server and all required runtime dependencies (`fastmcp`,
-`openswmm`, `pydantic`, `pydantic-settings`, `numpy`). The engine must be a
+`openswmm`, `openswmm.gymnasium`, `pydantic`, `pydantic-settings`, `numpy`).
+Authentication for the HTTP transport needs no extra. The engine must be a
 build that ships `openswmm.engine.catalog`, which every catalog-driven tool
 reads.
 
@@ -21,7 +22,7 @@ pip install "openswmm.mcp[dev]"    # tests and linting
 pip install "openswmm.mcp[docs]"   # Sphinx documentation
 ```
 
-The gym tools require `openswmm.gymnasium >= 0.1.0.dev0`; the PyPI `0.0.0`
+The gym tools require `openswmm.gymnasium >= 0.1.0.dev2`; the PyPI `0.0.0`
 placeholder does not include the spec API. Until a compatible release is
 published, use a companion checkout that includes `openswmm_gymnasium.spec`
 and install it before the gym extra:

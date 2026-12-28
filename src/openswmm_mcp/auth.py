@@ -21,9 +21,9 @@ Authentication strategy
      useful for local development or environments that handle auth at an
      upstream reverse-proxy layer.
 
-The ``fastmcp[auth]`` extras package must be installed for any of the
-authenticated modes.  If the extras are missing and auth is requested, the
-function raises an ``ImportError`` with an actionable message.
+The providers come with ``fastmcp`` itself (3.2 and later; it has no ``auth``
+extra).  If they cannot be imported and auth is requested, the function raises
+an ``ImportError`` with an actionable message.
 """
 
 from __future__ import annotations
@@ -36,14 +36,14 @@ from openswmm_mcp.config import ServerSettings
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
-# Lazy, guarded imports -- the auth extras may not be installed.
+# Guarded imports -- a broken or older fastmcp may lack the auth providers.
 # ---------------------------------------------------------------------------
 
 _HAS_AUTH_EXTRAS = False
 
 # The functional providers below are what ``create_auth`` actually builds, so
 # their presence -- not the legacy ``BearerAuthProvider`` symbol, which fastmcp
-# 3.x removed -- determines whether the auth extras are installed.
+# 3.x removed -- determines whether authentication is available.
 try:
     from fastmcp.server.auth import JWTVerifier as _JWTVerifier  # type: ignore[import-untyped]
 
@@ -78,11 +78,12 @@ except ImportError:
 
 
 def _ensure_auth_extras(feature: str) -> None:
-    """Raise a helpful ``ImportError`` if the auth extras are not installed."""
+    """Raise a helpful ``ImportError`` if fastmcp's auth providers are missing."""
     if not _HAS_AUTH_EXTRAS:
         raise ImportError(
-            f"The '{feature}' auth feature requires the fastmcp auth extras. "
-            "Install them with:  pip install 'fastmcp[auth]'"
+            f"The '{feature}' auth feature needs fastmcp's auth providers, which "
+            "fastmcp 3.2 and later include. Repair the installation with:  "
+            "pip install -U 'fastmcp>=3.2,<4'"
         )
 
 
@@ -102,8 +103,8 @@ def create_auth(settings: ServerSettings) -> Any | None:
     Raises
     ------
     ImportError
-        If authentication is requested but the ``fastmcp[auth]`` extras are
-        not installed.
+        If authentication is requested but fastmcp's auth providers cannot be
+        imported.
     """
     # stdio is always unauthenticated -- it is a local subprocess.
     if settings.transport == "stdio":

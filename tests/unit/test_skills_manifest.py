@@ -163,7 +163,7 @@ def test_the_manifest_describes_the_bundled_skills(output_dir):
         }  # and no artifacts: the skills ship inside the wheel
         for name in FOLDERS
     ]
-    assert len(FOLDERS) == 6
+    assert len(FOLDERS) == 9
     assert manifest == {
         "schema": "hydrocouple.component/1",
         "id": ID,

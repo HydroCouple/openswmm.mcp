@@ -1,7 +1,7 @@
 {
   "id": "org.hydrocouple.openswmm.mcp.skills",
   "caption": "OpenSWMM MCP skills",
-  "description": "The assistant skills that ship with the OpenSWMM MCP server: step-by-step instructions an AI assistant follows with the server's tools for capacity assessment, calibration, operational optimization, scenario management, verified narratives and model provenance. They are part of the openswmm.mcp package, so there is nothing to install.",
+  "description": "The assistant skills that ship with the OpenSWMM MCP server: step-by-step instructions an AI assistant follows with the server's tools for model checks, capacity assessment, design-storm checks, 2D flood mapping, calibration, operational optimization, scenario management, verified narratives and model provenance. They are part of the openswmm.mcp package, so there is nothing to install.",
   "vendor": "HydroCouple",
   "skills": {
     "calibrate-model": {
@@ -37,9 +37,17 @@
         "timeseries"
       ]
     },
+    "design-storm-check": {
+      "toolsets": [],
+      "tools": ["call", "get", "open_model", "report", "run", "save", "session", "set"]
+    },
     "model-provenance": {
       "toolsets": ["ledger"],
       "tools": ["locate", "sources"]
+    },
+    "model-qa-check": {
+      "toolsets": [],
+      "tools": ["edit", "find", "get", "open_model", "report", "run", "session", "set"]
     },
     "operational-optimization": {
       "toolsets": ["gym", "platform"],
@@ -59,6 +67,10 @@
         "save",
         "set"
       ]
+    },
+    "overland-flood-mapping": {
+      "toolsets": [],
+      "tools": ["call", "inspect", "open_model", "report", "run", "session", "timeseries"]
     },
     "scenario-management": {
       "toolsets": [],

@@ -31,6 +31,12 @@ version is now `0.2.0.dev0`.
 
 ### Added
 
+- **Three skills**, contributed by @razaali10 in #2 and rewritten for the v2 tools:
+  `model-qa-check` (input errors, a trial start, isolated and unconnected parts, adverse and
+  nearly flat conduits, rain outside the simulation period), `design-storm-check` (a
+  synthetic storm put into a clone of the model, checked before it runs, and a pass/fail
+  verdict) and `overland-flood-mapping` (extent and H1 to H6 hazard classes from the 2D
+  results file, with bounds on depth times velocity).
 - **Skills installed from the HydroCouple Registry.** The server reads the per-user
   component folder that SWMMVis installs into (`HYDROCOUPLE_COMPONENTS_HOME`, or the
   platform's per-user data folder) and serves the skills in it beside the bundled ones. An
@@ -210,6 +216,9 @@ version is now `0.2.0.dev0`.
 
 ### Fixed
 
+- The package asks for `fastmcp`, not `fastmcp[auth]`: fastmcp 3 has no such extra, so pip
+  warned about it on every install. The authentication providers come with fastmcp itself.
+  Reported by @razaali10 in #2.
 - The server tells clients its own version; it gave FastMCP's.
 - **Deleting a curve, series or pattern still in use** names the objects that use it and goes
   on with the other ids, instead of failing the whole call with "Unknown error". A property

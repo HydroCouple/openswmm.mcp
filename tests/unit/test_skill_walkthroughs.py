@@ -16,8 +16,10 @@ import json
 import shutil
 from pathlib import Path
 
+import numpy as np
 import pytest
 from fastmcp import Client
+from fastmcp.exceptions import ToolError
 
 from .conftest import Tools
 
@@ -488,6 +490,321 @@ async def test_scenario_management(tools, inp_path, output_dir):
     assert (check["conflicts"], check["applied"]) == (0, False)
     applied = await scenario("apply_patch", path=patch["path"], message="Take the upsizing")
     assert applied["applied"] and applied["refused"] is None and applied["revision_id"]
+
+
+def _section_row(text: str, section: str, row: str) -> str:
+    """*text* with *row* added at the top of an ``.inp`` section."""
+    head = f"[{section}]\n"
+    assert text.count(head) == 1, section
+    return text.replace(head, head + row + "\n")
+
+
+async def test_model_qa_check(tools, inp_path, output_dir):
+    """model-qa-check: what the engine reports, and what the skill has to look for itself."""
+    good = Path(inp_path).read_text(encoding="utf-8")
+
+    async def opened(name: str, text: str) -> dict:
+        path = output_dir / f"{name}.inp"
+        path.write_text(text, encoding="utf-8")
+        return await tools("open_model", path=str(path), session_id=name, lenient=True)
+
+    async def find(session_id: str, **where) -> list[str]:
+        return (await tools("find", session_id=session_id, **where))["ids"]
+
+    async def start(session_id: str) -> dict:
+        clone = f"{session_id}-start"
+        await tools("session", action="clone", session_id=session_id, new_session_id=clone)
+        try:
+            return await tools("run", session_id=clone, until="+10m")
+        finally:
+            await tools("session", action="close", session_id=clone)
+
+    # 1. A lenient open lists the errors; 2. a model with errors cannot be cloned.
+    bad = await opened("bad", _section_row(good, "SUBCATCHMENTS", "SX RainGage NOPE 1 550 100 2 0"))
+    assert bad["error_count"] == len(bad["errors"]) == 1
+    assert bad["errors"][0]["section"] == "SUBCATCHMENTS" and bad["errors"][0]["line"]
+    state = await tools("session", action="state", session_id="bad", offset=0)
+    assert state["errors"] == bad["errors"]
+    with pytest.raises(ToolError, match="ERROR 209"):
+        await start("bad")
+    # 5. No outlet, and an imperviousness of 550 % that reads as 100.
+    subs = await tools(
+        "get",
+        session_id="bad",
+        kind="subcatchment",
+        fields=["outlet", "gage", "area", "imperv_pct", "width", "slope"],
+    )
+    row = subs["ids"].index("SX")
+    assert subs["columns"]["outlet"][row] is None and subs["columns"]["imperv_pct"][row] == 100
+
+    # 2-3. Without an outfall the model opens cleanly; only the start refuses it.
+    lines = good.splitlines()
+    ends = [i for i, line in enumerate(lines) if line.strip() == "[OUTFALLS]"]
+    close = next(i for i in range(ends[0] + 1, len(lines)) if lines[i].startswith("["))
+    kept = [line for line in lines[: ends[0]] + lines[close:] if line.split()[:1] != ["C11"]]
+    dry = await opened("dry", "\n".join(kept) + "\n")
+    assert not dry.get("errors") and await find("dry", kind="node", type="OUTFALL") == []
+    with pytest.raises(ToolError, match="ERROR 145"):
+        await start("dry")
+
+    async def turned(session_id: str, path: str) -> list[str]:
+        """The conduits whose ends in the model are the reverse of those in the file."""
+        links = await tools(
+            "get", session_id=session_id, kind="link", fields=["from_node", "to_node"]
+        )
+        columns = links["columns"]
+        ends = dict(zip(links["ids"], zip(columns["from_node"], columns["to_node"])))
+        source = Path(path).read_text(encoding="utf-8")
+        rows = source[source.index("[CONDUITS]\n") :].split("\n[", 1)[0].splitlines()[1:]
+        drawn = [row.split()[:3] for row in rows if row.strip() and not row.startswith(";")]
+        return [link for link, a, b in drawn if ends[link] == (b, a)]
+
+    # 3-4. Isolated and adverse parts: the engine says nothing about any of them. With J11
+    # raised by 3 ft, C10 is adverse, and so is C2, which enters J11 4 ft above its invert.
+    plain = await opened("plain", good)
+    assert await turned("plain", plain["files"]["inp"]) == []
+    odd = _section_row(good, "JUNCTIONS", "JX 4970 5 0 0 0")
+    raised = [
+        line.replace("4963 ", "4966 ") if line.split()[:2] == ["J11", "4963"] else line
+        for line in odd.splitlines()
+    ]
+    result = await opened("odd", "\n".join(raised) + "\n")
+    assert not result.get("errors") and (await start("odd"))["state"] == "RUNNING"
+    assert await find("odd", kind="node", where="degree == 0") == ["JX"]
+    fields = ["slope", "length", "roughness", "xsect.shape", "xsect.g1", "barrels"]
+    links = await tools(
+        "get", session_id="odd", kind="link", fields=["from_node", "to_node", *fields]
+    )
+    pairs = list(zip(links["columns"]["from_node"], links["columns"]["to_node"]))
+    assert await find("odd", kind="link", type="CONDUIT", where="slope < 0") == []
+    assert await turned("odd", result["files"]["inp"]) == ["C2", "C10"]
+    reached, todo = set(), await find("odd", kind="node", type="OUTFALL")
+    while todo:
+        node = todo.pop()
+        reached.add(node)
+        todo += [b if a == node else a for a, b in pairs if node in (a, b)]
+        todo = [n for n in todo if n not in reached]
+    assert set(await find("odd", kind="node")) - reached == {"JX"}
+    assert await find("odd", kind="link", type="CONDUIT", where="slope < 0.001") == []
+    assert await find("odd", kind="link", type="CONDUIT", where="slope < 0.002") == ["C2"]
+
+    # 6. The rain the engine will apply lies in the simulation period.
+    gage = await tools(
+        "get",
+        session_id="odd",
+        kind="gage",
+        fields=["data_source", "rain_type", "rain_interval", "scale_factor", "rainfall_series"],
+    )
+    series = gage["columns"]["rainfall_series"][0]
+    assert result["start"] <= series[0]["time"] <= series[-1]["time"] <= result["end"]
+    # 7. No 2D surface.
+    assert (await tools("report", session_id="odd", name="2d"))["active"] is False
+
+
+#: The Type II table of the design-storm-check skill, read from the skill itself.
+def _type_ii() -> list[tuple[float, float]]:
+    from openswmm_mcp.skills import __file__ as package
+
+    text = (Path(package).parent / "design-storm-check" / "SKILL.md").read_text(encoding="utf-8")
+    table = text[text.index("## NRCS Type II") :].split("Source:")[0]
+    cells = [
+        [c.strip() for c in line.strip("|").split("|")]
+        for line in table.splitlines()
+        if line.startswith("| ") and "fraction" not in line
+    ]
+    pairs = [(row[i], row[i + 1]) for row in cells for i in (0, 2, 4) if row[i]]
+    return sorted((float(h), float(f)) for h, f in pairs)
+
+
+async def test_design_storm_check(tools, inp_path, output_dir):
+    """design-storm-check: a 4 in, 24 h Type II storm in a clone; the model stays as it was."""
+    depth, step_h = 4.0, 0.1
+    original = Path(inp_path).read_bytes()
+    # 1-2. Open, clone, and see what the storm replaces.
+    await tools("open_model", path=inp_path, session_id="base")
+    clone = await tools("session", action="clone", session_id="base", new_session_id="storm")
+    assert clone["state"] == "OPENED" and clone["unit_system"] == "US"
+    gages = await tools(
+        "get",
+        session_id="storm",
+        kind="gage",
+        fields=["data_source", "timeseries", "rain_type", "rain_interval", "scale_factor"],
+    )
+    used = await tools("get", session_id="storm", kind="subcatchment", fields=["gage"])
+    gage = gages["ids"][0]
+    assert set(used["columns"]["gage"]) == {gage}
+
+    # 3. The hyetograph, from the skill's own table.
+    curve = _type_ii()
+    assert curve[0] == (0.0, 0.0) and curve[-1] == (24.0, 1.0)
+    assert all(a[1] < b[1] for a, b in zip(curve, curve[1:]))
+    hours, fractions = zip(*curve)
+    steps = round(24 / step_h)
+    total = depth * np.interp(np.arange(steps + 1) * step_h, hours, fractions)
+    rate = np.diff(total) / step_h
+    assert rate.sum() * step_h == pytest.approx(depth)
+    assert rate.max() == pytest.approx(1.37 * depth)
+
+    # 4-5. Into the clone, at the start of its simulation, with the window to match.
+    day = 35796.0  # 1998-01-01, in days since 1899-12-30
+    points = [[day + i * step_h / 24, float(v)] for i, v in enumerate(rate)] + [[day + 1, 0.0]]
+    added = {"target": "tables", "method": "add_timeseries", "args": {"ts_id": "DESIGN"}}
+    await tools("call", session_id="storm", **added)
+    await tools(
+        "call",
+        session_id="storm",
+        target="table:DESIGN",
+        method="replace_points",
+        args={"points": points},
+    )
+    changes = [
+        {"id": gage, "field": "rain_type", "value": "INTENSITY"},
+        {"id": gage, "field": "rain_interval", "value": 360},
+        {"id": gage, "field": "scale_factor", "value": 1.0},
+    ]
+    done = await tools("set", session_id="storm", kind="gage", changes=changes)
+    assert all(r["ok"] for r in done["results"]), done
+    await tools(
+        "call",
+        session_id="storm",
+        target=f"gage:{gage}",
+        method="set_timeseries",
+        args={"ts_id": "DESIGN"},
+    )
+    window = {
+        "start_datetime": "1998-01-01T00:00:00",
+        "report_start_datetime": "1998-01-01T00:00:00",
+        "end_datetime": "1998-01-02T12:00:00",
+    }
+    changes = [{"field": field, "value": value} for field, value in window.items()]
+    done = await tools("set", session_id="storm", kind="options", changes=changes)
+    assert all(r["ok"] for r in done["results"]), done
+
+    # 6. The rain the engine will apply is the storm.
+    applied = await tools("get", session_id="storm", kind="gage", fields=["rainfall_series"])
+    series = applied["columns"]["rainfall_series"][0]
+    assert sum(p["value"] for p in series) * step_h == pytest.approx(depth, rel=1e-6)
+    assert max(p["value"] for p in series) == pytest.approx(1.37 * depth, rel=1e-6)
+    assert window["start_datetime"] <= series[0]["time"]
+    assert series[-1]["time"] <= window["end_datetime"]
+
+    # 7-8. Run and judge; what fell on the model is the design depth over its area.
+    ran = await tools("run", session_id="storm", until="end")
+    assert ran["finished"] and abs(ran["continuity_errors"]["routing"]) < 0.05
+    areas = await tools("get", session_id="storm", kind="subcatchment", fields=["area"])
+    fell = await tools("report", session_id="storm", name="subcatchments", top=100)
+    acres = sum(areas["columns"]["area"])
+    volume = sum(row["total_precip"] for row in fell["rows"])  # ft3
+    assert volume == pytest.approx(acres * 43560 * depth / 12, rel=1e-3)
+    flooding = await tools("report", session_id="storm", name="flooding", top=12)
+    capacity = await tools("report", session_id="storm", name="capacity", top=11)
+    assert flooding["total"] == len(flooding["rows"])
+    assert all({"max_filling", "surcharge_time"} <= set(row) for row in capacity["rows"])
+
+    # 9. Saved to a new file, the storm travels with it; the original is untouched.
+    saved = await tools("save", session_id="storm", path="model_10yr_24h.inp")
+    await tools("open_model", path=saved["path"], session_id="again")
+    again = await tools("get", session_id="again", kind="gage", fields=["timeseries"])
+    assert again["columns"]["timeseries"] == ["DESIGN"]
+    assert Path(inp_path).read_bytes() == original
+
+
+def _hazard(d: float, v: float, dv: float) -> int:
+    """The lowest class of the overland-flood-mapping skill whose three limits hold."""
+    limits = [(0.3, 0.3, 2.0), (0.6, 0.5, 2.0), (0.6, 1.2, 2.0), (1.0, 2.0, 2.0), (4.0, 4.0, 4.0)]
+    for number, (product, depth, velocity) in enumerate(limits, start=1):
+        if dv <= product and d <= depth and v <= velocity:
+            return number
+    return 6
+
+
+async def test_overland_flood_mapping(tools, inp_path, output_dir):
+    """overland-flood-mapping: maxima from the results file, bounds on depth x velocity."""
+    # 1. A 1D model has no surface; the meshed one does.
+    await tools("open_model", path=inp_path, session_id="flat")
+    assert (await tools("report", session_id="flat", name="2d"))["active"] is False
+    source = Path(__file__).parent / "data" / "twod_example.inp"
+    inp = output_dir / source.name
+    shutil.copy(source, inp)
+    await tools("open_model", path=str(inp), session_id="s")
+    surface = await tools("report", session_id="s", name="2d")
+    n_cells = surface["values"]["n_cells"]
+    assert surface["active"] and n_cells == 8
+
+    # 2-3. Run, then continuity.
+    await _results(tools, "s")
+    after = await tools("report", session_id="s", name="2d")
+    assert abs(after["values"]["continuity_error"]) < 0.05
+
+    # 4. The maxima, one value per cell, all SI; a long array comes in pages.
+    async def read(name: str, **page) -> dict:
+        path = {"path": f"/Mesh2_face_{name}"}
+        where = {"session_id": "s", "target": "surface_output"}
+        return await tools("call", **where, method="read", args=path, **page)
+
+    names = ("max_depth", "max_velocity", "area", "x", "y", "time_max_depth")
+    cells = {name: (await read(name))["result"] for name in names}
+    assert {len(values) for values in cells.values()} == {n_cells}
+    first = await read("max_depth", limit=5)
+    rest = await read("max_depth", offset=first["next_offset"], limit=5)
+    assert first["result"] + rest["result"] == cells["max_depth"]
+    for name, unit in (("max_depth", "m"), ("max_velocity", "m s-1"), ("area", "m2")):
+        about = await tools(
+            "call",
+            session_id="s",
+            target="surface_output",
+            method="attributes",
+            args={"path": f"/Mesh2_face_{name}"},
+        )
+        assert about["result"]["units"] == unit
+
+    # 5-6. The product of the maxima bounds the product at every report time from above.
+    ids = [str(i) for i in range(n_cells)]
+    series = {}
+    for variable in ("depth", "vx", "vy"):
+        out = await tools(
+            "timeseries", source="s", kind="cell", ids=ids, variable=variable, max_points=100000
+        )
+        series[variable] = [np.array(out["series"][i]["values"], dtype=float) for i in ids]
+    classes = {}
+    for i in range(n_cells):
+        d, v = cells["max_depth"][i], cells["max_velocity"][i]
+        if d < 0.05:
+            continue
+        speed = np.hypot(series["vx"][i], series["vy"][i])
+        lower = float(np.nanmax(series["depth"][i] * speed))
+        assert lower <= d * v * (1 + 1e-6)
+        assert _hazard(d, v, lower) <= _hazard(d, v, d * v)
+        classes[i] = _hazard(d, v, d * v)
+    assert classes and max(classes.values()) >= 4  # 0.78 m deep at up to 3.8 m/s
+
+    # 7-8. Extent, and what feeds it.
+    flooded = sum(cells["area"][i] for i in classes)
+    assert 0 < flooded <= sum(cells["area"]) == pytest.approx(400.0)
+    assert (await tools("report", session_id="s", name="flooding", top=4))["rows"]
+
+    # Step 4's other way, for a model without a results file: stop short of the end.
+    text = inp.read_text(encoding="utf-8")
+    lines = [line for line in text.splitlines() if not line.startswith("OUTPUT_FILE")]
+    bare = output_dir / "no_results_file.inp"
+    bare.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    await tools("open_model", path=str(bare), session_id="bare")
+    await tools("run", session_id="bare", until="2024-01-01T05:59:30")
+
+    async def live(method: str, **args):
+        where = {"session_id": "bare", "target": "surface2d"}
+        return (await tools("inspect", **where, method=method, args=args))["result"]
+
+    assert await live("get_stat_max_depths") == pytest.approx(cells["max_depth"], rel=1e-3)
+    assert await live("get_stat_max_velocities") == pytest.approx(cells["max_velocity"], rel=1e-3)
+    assert await live("get_triangle_area", idx=0) == pytest.approx(cells["area"][0])
+    centroid = await live("get_triangle_centroid", idx=0)
+    assert centroid[:2] == pytest.approx([cells["x"][0], cells["y"][0]])
+    await tools("run", session_id="bare", until="end")
+    with pytest.raises(ToolError):
+        await live("get_stat_max_depths")
+    with pytest.raises(ToolError, match="OUTPUT_FILE"):
+        await tools("timeseries", source="bare", kind="cell", ids=["0"], variable="depth")
 
 
 def test_every_skill_has_a_walkthrough():
