@@ -1,99 +1,122 @@
 ---
 name: design-storm-check
-description: "Use this skill when the user wants a fast pass/fail check of a model against a specific design storm -- e.g. 'run the 10-year storm and tell me if it floods', 'check this against the 100-year event', or any development-review-style question of the form 'does this system handle a design storm of return period X'. Triggers include mentions of 'design storm', 'return period', '<N>-year storm', 'IDF curve', 'SCS Type II', 'Chicago design storm', 'development review check', or 'pass/fail' against a storm event. Do NOT use for a full multi-tier capacity report on the model's existing rainfall (use capacity-assessment), for calibration (use calibrate-model), or for overland/2D hazard mapping (use overland-flood-mapping) -- this skill is specifically about substituting a synthetic design storm and getting a quick verdict."
+description: "Use this skill when the user wants a pass/fail answer for a SWMM model under a synthetic design storm: 'run the 10-year storm and tell me if it floods', 'check this against the 100-year event', 'does this development pass'. Triggers include 'design storm', 'return period', 'N-year storm', 'IDF curve', 'SCS / NRCS Type II', 'alternating block', 'hyetograph', 'development review check'. It builds the storm, replaces the rainfall in a copy of the model, runs it and gives a verdict. Do NOT use for a full capacity report on the model's own rainfall (use capacity-assessment), for calibration (use calibrate-model), or for 2D flood extent and hazard (use overland-flood-mapping)."
 ---
 
-# Design-storm pass/fail check
+# Pass/fail check against a design storm
 
 ## Overview
 
-A lightweight, single-storm workflow for development-review-style questions:
-build a synthetic design-storm hyetograph, run it against the model, and
-report a clear PASS/FAIL against capacity thresholds -- fast, not the full
-multi-tier `capacity-assessment` report. No engine tool generates a design
-storm; you compute the hyetograph yourself from standard methods and must
-show your work.
+One storm, one run, one verdict. The server has no design-storm generator: you
+compute the hyetograph from a depth the user gives you and a named method, and
+the engine shows you the rain it will apply before you run. The user's model is
+never changed; the storm goes into a clone of the session.
 
 ## Inputs you must confirm before starting
 
-- Path to the `.inp` model file.
-- The storm: return period (e.g. 10-, 25-, 100-year), duration (commonly 24 hr
-  in North American practice, or match the model's existing storm duration),
-  and either a design depth/intensity the user supplies directly, or an IDF
-  source (a curve, an equation, or "use NOAA Atlas 14 / local IDF for
-  [location]" -- if the user doesn't have IDF data on hand and there's no
-  tool to fetch it, ask them for the design depth directly rather than
-  inventing one).
-- Hyetograph shape/method if not specified: default to **SCS Type II, 24-hr**
-  (a common North American default for return-period checks); if the user
-  gives a full IDF curve instead of one depth, use the **alternating block
-  method** to build the hyetograph. State which method you used.
-- Pass/fail thresholds: default to the same conduit/node thresholds as
-  `capacity-assessment` (hmax/Hmax ≥ 1.00 = surcharge/fail at that asset;
-  any node flood volume = fail at that node) unless the user gives their own
-  design criteria.
-- Whether to save the storm-substituted model (default: no -- run ephemeral,
-  don't persist the substitution unless asked).
-
-If any of these is unknown, ask before running anything.
+- Path to the model (`open_model`).
+- **The storm depth**, with its return period and duration, or a full
+  depth-duration table for that return period. It comes from the user or from a
+  source they name (NOAA Atlas 14, a local IDF curve, the drainage manual). Never
+  supply one from memory: without a depth, stop and ask.
+- **The temporal distribution** the reviewing authority requires. If the user has
+  no requirement, use NRCS (SCS) Type II for 24 h, or alternating blocks when they
+  gave a depth-duration table, and say that you chose it. Type II was drawn up for
+  most of the interior United States; other regions, and authorities that adopted
+  NOAA Atlas 14 distributions, use other curves, which the user must supply.
+- **What counts as a failure.** Default: any node floods, or any conduit runs full
+  (`max_filling` of 1). Many authorities allow surcharge in the larger storms, so
+  ask, and report the two results separately in any case.
 
 ## Workflow
 
-1. **Open the model.** `lifecycle_open_model`. Note the existing rain gage(s)
-   via `query_get_gage_info` (you'll be replacing their data source, not
-   deleting them).
+1. **Open and clone.** `open_model(path=..., session_id='base')`, then
+   `session(action='clone', session_id='base', new_session_id='storm')`. Use one
+   clone per return period. → verify: the clone is `OPENED`.
 
-2. **Build the design hyetograph.** Compute incremental rainfall (depth per
-   timestep, e.g. every 5-15 min) for the chosen duration using the chosen
-   method (SCS Type II scaled to the design depth, or alternating-block from
-   the supplied IDF curve). Show the total depth and peak intensity you
-   computed so the user can sanity-check it against their own IDF source.
+2. **Read the rainfall you replace.**
+   `get(session_id='storm', kind='gage', fields=['data_source', 'timeseries', 'rain_type', 'rain_interval', 'scale_factor'])`
+   and `get(session_id='storm', kind='subcatchment', fields=['gage'])`. Every gage
+   that a subcatchment uses gets the storm. Note `unit_system` from step 1: rain is
+   in inches for `US` and millimeters for `SI`.
 
-3. **Inject it as a time series.** `tables_add_timeseries` with the computed
-   `(time_hours, value)` pairs -- the session must still be in an editable
-   state (fresh from `lifecycle_open_model`); if `lifecycle_get_simulation_state`
-   shows it has already run, close and reopen first. Then
-   `editing_configure_gage(gage_id, rain_type=..., data_source="TIMESERIES",
-   timeseries_id=...)` to point the gage at it, matching the rain_type/units
-   your time series values are in (intensity vs. volume -- check the gage's
-   current `rain_type` via `query_get_gage_info` first and match it, or
-   convert your series accordingly).
-   → verify: `editing_configure_gage` reports the gage now sources from your
-   new time series.
+3. **Compute the hyetograph** in code, as intensities (depth per hour) over a fixed
+   step.
+   - *Type II, 24 h*: interpolate the cumulative fractions below at a 6-minute
+     step, multiply by the depth, take differences and divide by 0.1 h. The peak
+     is 1.37 times the depth, per hour.
+   - *Alternating blocks*: read the cumulative depth at each multiple of the step
+     from the depth-duration table, take differences, sort them from largest to
+     smallest, put the largest in the middle and the rest alternately after and
+     before it.
+   → verify: the increments sum to the design depth.
 
-4. **Run it.** `lifecycle_run_simulation`. → verify: state reaches `ended`.
+4. **Put it in the model.**
+   - `call(session_id='storm', target='tables', method='add_timeseries', args={'ts_id': 'DESIGN'})`
+   - `call(session_id='storm', target='table:DESIGN', method='replace_points', args={'points': [[t, i], ...]})`.
+     `t` is the start of the step in days since 1899-12-30 (1998-01-01 00:00 is
+     35796.0), `i` its intensity. End with a zero at the end of the storm.
+   - `set(session_id='storm', kind='gage', changes=[{'id': 'RG1', 'field': 'rain_type', 'value': 'INTENSITY'}, {'id': 'RG1', 'field': 'rain_interval', 'value': 360}, {'id': 'RG1', 'field': 'scale_factor', 'value': 1.0}])`,
+     with the interval in seconds and equal to the step.
+   - `call(session_id='storm', target='gage:RG1', method='set_timeseries', args={'ts_id': 'DESIGN'})`
+   → verify: every change is `ok`.
 
-5. **Check continuity.** `analysis_get_mass_balance`. If the continuity error
-   is large (>5-10%), say the result is unreliable before reporting pass/fail.
+5. **Fit the simulation window** to the storm and the time the system needs to
+   drain, half a day or more after the rain:
+   `set(session_id='storm', kind='options', changes=[{'field': 'start_datetime', 'value': '1998-01-01T00:00:00'}, {'field': 'report_start_datetime', 'value': '1998-01-01T00:00:00'}, {'field': 'end_datetime', 'value': '1998-01-02T12:00:00'}])`.
 
-6. **Score against thresholds.** `analysis_get_capacity_summary` (per-conduit
-   hmax/Hmax) and `analysis_get_flooding_summary` (per-node flood volume).
-   Any asset breaching a threshold is a FAIL for that asset; the model as a
-   whole is PASS only if nothing fails.
+6. **Check the rain before running.**
+   `get(session_id='storm', kind='gage', fields=['rainfall_series'])` is the
+   rainfall the engine will apply, as intensities. → verify: value times step sums
+   to the design depth, the peak is the one you computed, and the first and last
+   times lie inside the window. If not, fix it now; do not run.
 
-7. **Optionally persist.** Only if the user asks: `building_write_model` to a
-   **new** path (never overwrite the original) so the design-storm variant is
-   saved for reuse.
+7. **Run.** `run(session_id='storm', until='end')`. → verify: `finished` is true and
+   the continuity errors are small. Above 5 % the verdict is not reliable; say so
+   before you give it.
+
+8. **Judge.** `report(session_id='storm', name='flooding', top=<number of nodes>)`
+   lists the nodes that flooded, with volume and duration;
+   `report(session_id='storm', name='capacity', top=<number of links>)` gives
+   `max_filling` and `surcharge_time` per conduit. The model passes only when no
+   asset fails the agreed test.
+
+9. **Save only when asked,** to a new file:
+   `save(session_id='storm', path='model_10yr_24h.inp')`.
+
+## NRCS Type II, 24 h: cumulative fraction of the depth
+
+| h | fraction | h | fraction | h | fraction |
+|---|---|---|---|---|---|
+| 0 | 0.000 | 10.5 | 0.204 | 12.2 | 0.699 |
+| 2 | 0.022 | 11.0 | 0.235 | 12.5 | 0.735 |
+| 4 | 0.048 | 11.5 | 0.283 | 13.0 | 0.772 |
+| 6 | 0.080 | 11.6 | 0.307 | 13.5 | 0.799 |
+| 7 | 0.099 | 11.7 | 0.354 | 14.0 | 0.820 |
+| 8 | 0.120 | 11.8 | 0.431 | 16.0 | 0.880 |
+| 8.5 | 0.132 | 11.9 | 0.568 | 18.0 | 0.921 |
+| 9 | 0.147 | 12.0 | 0.663 | 20.0 | 0.952 |
+| 9.5 | 0.163 | 12.1 | 0.682 | 22.0 | 0.977 |
+| 10 | 0.181 | | | 24.0 | 1.000 |
+
+Source: WSDOT Highway Runoff Manual M 31-16.04 (2014), Appendix 4C, Table 4C-4,
+thinned where the curve is nearly straight.
 
 ## Reporting requirements
 
-- The storm actually used: return period, duration, method, total depth, peak
-  intensity -- reproducible, not just "ran a 100-year storm."
-- Overall PASS/FAIL verdict, plus the list of failing assets (asset, metric,
-  value, threshold) if FAIL.
-- The continuity error, and an explicit reliability caveat if it's high.
-- Which gage(s) were modified and confirmation the substitution was not saved
-  to the original file (unless the user asked to persist it).
+- The storm so that it can be repeated: return period, duration, depth and where
+  the depth came from, distribution, step, peak intensity.
+- The verdict, with flooding and surcharge apart, and the failing assets with
+  value and limit.
+- The continuity errors, and a warning when they are large.
+- Which gages were changed, that the original model was not, and that the model's
+  other inflows (dry weather, external, groundwater) stayed as they were.
 
 ## Guardrails
 
-- Never invent a design-storm depth/intensity -- get it from the user or a
-  source they name. If they only give a return period with no depth/IDF and
-  can't supply one, say you can't proceed without it rather than guessing.
-- State the hyetograph method used; a Type-II-vs-alternating-block choice
-  materially changes peak intensity and therefore the pass/fail result.
-- Don't silently overwrite the user's original `.inp` -- the design-storm
-  substitution is ephemeral by default.
-- A FAIL on hmax/Hmax ≥ 1.0 means surcharge (full pipe), not necessarily
-  surface flooding -- keep that distinction in the verdict language, same as
-  `capacity-assessment`.
+- Changing the distribution or the step changes the peak and can change the
+  verdict. Name both beside it.
+- `max_filling` of 1 is a full pipe, not water in the street. Keep "surcharged" and
+  "flooded" apart.
+- A pass holds for this storm and this model only. It is not an approval; the
+  engineer of record decides.

@@ -9,6 +9,7 @@ OpenSWMM MCP Server is built on the [openswmm.engine](https://github.com/HydroCo
 ## Contributors
 
 - **Corinne Wiesner-Friedman** ([@corinne-wf-home](https://github.com/corinne-wf-home)) -- Provenance ledger: sources, locate and tally tools, and the model-provenance skill.
+- **Raza Ali** ([@razaali10](https://github.com/razaali10)) -- First versions of the design-storm-check, model-qa-check and overland-flood-mapping skills; found that `fastmcp[auth]` does not exist and that tools on a mounted server get an empty lifespan context.
 
 ## AI-Assisted Development
 

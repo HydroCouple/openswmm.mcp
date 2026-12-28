@@ -1,92 +1,87 @@
 ---
 name: model-qa-check
-description: "Use this skill when the user wants to sanity-check a model for authoring errors before trusting any other analysis -- 'check this model for errors', 'is this model set up correctly', 'sanity check this .inp', 'QA this model', or when you (the assistant) are about to run a substantive workflow (capacity-assessment, calibrate-model, design-storm-check) on a model you haven't seen before and want to catch broken input before spending a simulation run on it. Triggers include 'sanity check', 'QA', 'validate this model', 'check for errors', 'disconnected nodes', 'is this model broken', or 'why won't this model run'. Do NOT use for interpreting simulation RESULTS (flooding, capacity, hazard) -- this only checks the model's own consistency, before or without running it."
+description: "Use this skill to check a SWMM model for authoring errors before trusting it: 'check this model', 'QA this .inp', 'is this set up correctly', 'why won't this model run', or before starting another workflow on a model you have not seen. It covers input errors and warnings, isolated or unconnected parts, missing outfalls, adverse and nearly flat conduits, implausible parameters, and rain that misses the simulation period. Triggers include 'sanity check', 'QA/QC', 'validate', 'disconnected nodes', 'review before submission'. Do NOT use to interpret results such as flooding or capacity (use capacity-assessment), or to judge agreement with measurements (use calibrate-model)."
 ---
 
-# Model QA / sanity check
+# Check a model before trusting it
 
 ## Overview
 
-Catches common authoring errors in a SWMM model before the user (or another
-skill) spends time trusting results built on a broken input: disconnected
-nodes, non-physical link geometry, missing outfalls, and implausible
-parameter values. This is a diagnostic pass over the model definition, not
-an analysis of simulation results -- it can run with or without a completed
-simulation.
+This is a check of the model definition. It reports; it changes nothing. Findings
+come in two kinds that must not be mixed: **engine findings**, which are errors and
+warnings the engine itself gives, and **review findings**, which are values you
+judge unusual and an engineer may have good reasons for.
 
 ## Inputs you must confirm before starting
 
-- Path to the `.inp` model file.
-- Whether to open leniently (recommended default: `lenient_open=True`) so a
-  model with parse-time problems can still be inspected instead of failing
-  outright. Ask only if the user explicitly wants strict-open behavior.
+- Path to the model.
+- Whether the user has a design standard with limits (minimum slope, cover,
+  roughness by material). With none, use the ranges below and name them.
 
 ## Workflow
 
-1. **Open leniently and check parse diagnostics first.**
-   `lifecycle_open_model(..., lenient_open=True)`, then
-   `lifecycle_get_open_diagnostics` for engine-recorded open-time errors and
-   warnings. Report these before anything else -- they're the engine's own
-   assessment and take priority over anything found below.
-   → verify: errors/warnings lists retrieved (empty is good news, not a
-   skipped check).
+1. **Open leniently.** `open_model(path=..., session_id='qa', lenient=True)`. A strict
+   open stops at the first error; a lenient one lists them. Read `errors` (each with
+   its section and line), `error_count` and `warnings`;
+   `session(action='state', session_id='qa', offset=...)` pages through the rest.
+   → verify: the number of errors you list equals `error_count`.
 
-2. **Run the engine's built-in validator.** `building_validate_model`. Report
-   any messages returned; a model with none is "engine-valid" but can still
-   have the modeling-judgment issues below.
+2. **Try to start it.** Some faults appear only when a run starts: a model with no
+   outfall opens without a word. If there were no errors,
+   `session(action='clone', session_id='qa', new_session_id='qa-start')`,
+   `run(session_id='qa-start', until='+10m')`, note any error, then
+   `session(action='close', session_id='qa-start')`. With errors, the clone is
+   refused; skip this step and say that it could not be done.
 
-3. **Get the system inventory.** `query_get_system_summary` for element
-   counts. Flag immediately if `outfall_count` (or equivalent) is zero -- a
-   model with no outfall cannot route flow out and will not simulate
-   meaningfully.
+3. **Outfalls and connections.**
+   - `find(session_id='qa', kind='node', type='OUTFALL')`: none is an error.
+   - `find(session_id='qa', kind='node', where='degree == 0')`: nodes with no link.
+   - `get(session_id='qa', kind='link', fields=['from_node', 'to_node'])`: walk the
+     links in code, ignoring direction, from the outfalls. Every node you do not
+     reach belongs to a part that cannot drain.
 
-4. **Check for disconnected nodes.** `query_get_node_info` with no `node_id`
-   (all nodes) and inspect `degree` per node -- `degree == 0` means the node
-   has no connecting links, i.e. it's isolated and can never receive or pass
-   flow. List every such node.
+4. **Conduits.**
+   `get(session_id='qa', kind='link', fields=['slope', 'length', 'roughness', 'xsect.shape', 'xsect.g1', 'barrels'])`.
+   - *Adverse slope.* Under dynamic wave routing the engine turns an adverse conduit
+     end for end as it opens the model, so `slope` is never negative here. Compare
+     `from_node` and `to_node` with the conduit's row in the `[CONDUITS]` section of
+     the file (`files.inp`): a conduit whose ends are swapped is adverse as drawn.
+     If you cannot read the file, say that this check was not done.
+   - *Nearly flat.* `find(session_id='qa', kind='link', type='CONDUIT', where='slope < 0.001')`.
+   - *Roughness* outside 0.009 to 0.03 for a closed pipe, or to 0.15 for an open
+     channel.
+   - *A pipe smaller than the one that feeds it*, comparing `xsect.g1` across each
+     node for the same shape.
 
-5. **Check link geometry for non-physical values.** `query_get_link_info`
-   (all links) and flag, per link:
-   - `slope <= 0` for conduits (zero or reverse-grade -- often a genuine
-     design case for backwater-controlled pipes, but always worth surfacing,
-     not silently ignoring).
-   - `length <= 0`.
-   - Crown below invert (if both `crown_elev`/`offset` fields available via
-     `query_get_node_info` at each end) -- a physically impossible cross
-     section placement.
+5. **Subcatchments.**
+   `get(session_id='qa', kind='subcatchment', fields=['outlet', 'gage', 'area', 'imperv_pct', 'width', 'slope'])`.
+   Flag an empty `outlet` or `gage`, and an `area`, `width` or `slope` of zero or
+   less. The engine cuts imperviousness to 0 to 100 %, so a typing error of 550
+   reads as 100: list the ones at exactly 100.
 
-6. **Check parameter plausibility.** Spot-check against typical engineering
-   ranges and flag outliers rather than hard-failing on them (these are
-   judgment calls, not hard errors):
-   - Manning's roughness outside roughly 0.008-0.15 (pipe material dependent)
-     via `links_get_xsect` / conduit roughness in `query_get_link_info`.
-   - Subcatchment % imperviousness outside [0, 100] or area ≤ 0 via
-     `query_get_subcatchment_info`.
-   - Node `invert_elev` above `crown_elev`, or `max_depth` ≤ 0.
+6. **Rain.** `get(session_id='qa', kind='gage', fields=['data_source', 'rain_type', 'rain_interval', 'scale_factor', 'rainfall_series'])`.
+   `rainfall_series` is the rain the engine will apply, as intensities. Flag a gage
+   whose series is empty, whose times lie outside the simulation period (`start` and
+   `end` in step 1), or whose total depth is implausible for the event.
 
-7. **Cross-check rain gages have a real data source.** `query_get_gage_info`
-   for each gage -- flag any gage with no timeseries/file/station configured,
-   since subcatchments draining to it will see zero rainfall silently.
+7. **2D surface,** when `report(session_id='qa', name='2d')` says `active`: note the
+   number of cells, and that this check does not cover the mesh.
 
 ## Reporting requirements
 
-A findings table: category (parse error/warning, validator message,
-disconnected node, geometry issue, parameter outlier, gage misconfiguration),
-element ID, the specific value/message, and a severity (error = will break or
-invalidate a run; warning = worth the user's attention but not necessarily
-wrong). End with a one-line overall verdict: clean / warnings only / errors
-found. If errors were found, say plainly that downstream analysis on this
-model isn't trustworthy until they're addressed.
+One table: kind (engine or review), severity (error, warning, look at), element,
+what was found with its value, and where it came from (the engine's message, or the
+range you used). Then one line: clean, warnings only, or errors. With errors, say
+that results from this model should not be used until they are fixed. List the
+checks you could not do.
 
 ## Guardrails
 
-- Don't silently "fix" anything found here -- this skill reports, it doesn't
-  edit. If the user wants a finding fixed, confirm the specific change before
-  using an `editing_*`/`building_*` tool.
-- Distinguish engine-level errors (from steps 1-2, authoritative) from your
-  own judgment-based flags (steps 5-7, worth surfacing but not necessarily
-  wrong) -- don't present a plausibility flag with the same certainty as a
-  parser error.
-- A zero/negative conduit slope is not automatically wrong (backwater-
-  controlled and tidal-influenced pipes are legitimately flat or reverse-
-  graded) -- report it, don't call it an error outright.
+- Do not repair anything here. If the user wants a finding fixed, agree on the exact
+  change first, then use `set` or `edit` and check again.
+- A review finding is a question for the engineer. Tidal and backwater reaches are
+  often flat or adverse on purpose.
+- `crown_elev` of a node reads 0 until a run has started. Do not judge elevations by
+  it.
+- A clean check says the model is consistent. It does not say the model is right;
+  only a comparison with measurements does.

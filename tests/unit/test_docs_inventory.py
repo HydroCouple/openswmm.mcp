@@ -122,7 +122,7 @@ def test_set_examples_write_writable_fields(kind, changes):
     for field in re.findall(r"[\"']field[\"']:\s*[\"']([\w.]+)", changes):
         member = cat.field(kind, field)
         assert member["access"] == "rw", f"{kind}.{field} is read-only"
-        value = re.search(r"[\"']value[\"']:\s*(\[.*?\]|[\d.]+)\}", changes)
+        value = re.search(r"[\"']value[\"']:\s*(\[.*?\]|[\d.]+|'[^']*')\}", changes)
         assert value and ast.literal_eval(value.group(1)) is not None
 
 

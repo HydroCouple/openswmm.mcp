@@ -1,96 +1,106 @@
 ---
 name: overland-flood-mapping
-description: "Use this skill when the user wants to characterize overland/surface flooding from a model's 2D mesh -- flood extent, depth-velocity hazard classification, hot-spot triangles, or inundation mapping. Triggers include mentions of '2D mesh', 'overland flow', 'flood extent', 'inundation map', 'depth x velocity', 'DxV hazard', 'flood hazard classification', 'surface flooding', or asking how far/deep floodwater spreads outside the pipe network. Requires the model to have an active 2D surface ([2D_*] sections) -- do NOT use on a 1D-only model; for 1D node/link flooding and capacity questions instead, use `capacity-assessment`."
+description: "Use this skill to describe surface flooding from a SWMM model's 2D mesh: flood extent, depths and velocities, flood hazard classes, and where the worst places are. Triggers include '2D results', 'flood extent', 'inundation map', 'overland flow', 'depth x velocity', 'flood hazard', 'H1 to H6', 'how deep and how far does it spread'. Needs a model with a 2D surface ([2D_*] sections). Do NOT use for a 1D-only model or for pipe capacity and manhole flooding (use capacity-assessment), or to build a mesh."
 ---
 
-# Map overland flood extent and hazard from a 2D mesh
+# Flood extent and hazard from the 2D surface
 
 ## Overview
 
-SWMM's 2D solver tracks depth and velocity per mesh triangle. This skill runs a
-2D-coupled simulation, pulls the engine's own cumulative per-triangle
-statistics (not a single snapshot in time), and turns them into a flood
-extent and depth-velocity (DxV) hazard summary a human can act on --
-without hand-rolling depth/velocity extraction from bulk state arrays.
+The 2D solver keeps, for every cell, the largest depth and the largest velocity of
+the whole run, and writes them to the model's 2D results file. This skill turns
+them into an extent and a hazard map. The two maxima need not happen at the same
+moment, so their product is an upper bound: classify with it first, then settle the
+cells where it matters with the time series.
+
+All 2D results are in SI (m, m/s, m²), whatever the model's flow units. So are the
+cell positions: for a model drawn in feet, divide them by 0.3048 to get back to map
+coordinates.
 
 ## Inputs you must confirm before starting
 
-- Path to the `.inp` model file (use `lifecycle_open_model`).
-- Hazard classification thresholds. Default (unless the user gives their own):
-  - **Low**: depth < 0.3 m AND DxV < 0.3 m²/s
-  - **Moderate**: depth < 0.6 m AND DxV < 0.6 m²/s (roughly pedestrian/small-vehicle instability)
-  - **High**: everything above that
-  These are a common depth-velocity hazard convention (similar in spirit to
-  Australian ARR / UK Defra guidance), not a specific jurisdiction's adopted
-  standard -- say so, and ask if the user has a specific standard to apply
-  instead.
-- How many hot-spot triangles to report (`top_n`; default 10).
-
-If any of these is unknown, ask before running anything.
+- Path to the model.
+- The hazard classification. Default: H1 to H6 of the Australian Disaster Resilience
+  Guideline 7-3 (table below). Ask whether the user's authority prescribes another.
+- The smallest depth to map as flooded. Default 0.05 m. With rain falling on the
+  mesh every cell is wet, so the extent depends on this number.
+- The output folder, one the user can open.
 
 ## Workflow
 
-1. **Open the model and confirm 2D is active.** `lifecycle_open_model`, then
-   `twod_get_mesh_summary`. If `active` is `false`, stop and tell the user
-   this model has no 2D mesh -- this skill doesn't apply; suggest
-   `capacity-assessment` for 1D-only flooding instead.
-   → verify: `active: true`, note `n_vertices` / `n_triangles`.
+1. **Is there a 2D surface?** `open_model`, then `report(session_id=..., name='2d')`.
+   `active: false` means there is none: stop, and offer capacity-assessment.
+   → verify: note `n_cells`.
 
-2. **Run the simulation.** `lifecycle_run_simulation` (runs 1D+2D coupled to
-   completion). If the session was already run, close and reopen it first
-   (`lifecycle_close_model` → `lifecycle_open_model`) so statistics start
-   clean. → verify: simulation completes without error, continuity errors
-   reported by the run are small.
+2. **Run** with `run(until='end')`, unless `session(action='state')` says `ENDED`.
+   → verify: `finished` is true.
 
-3. **Pull cumulative per-triangle hot spots.** `twod_get_stats(top_n=...)` --
-   this gives max depth, max velocity magnitude, and max continuity residual
-   *over the whole run*, per triangle, already summarized and ranked. This is
-   the right tool for hazard mapping; do not reconstruct it by polling
-   `twod_get_state`/`twod_get_state_bulk` at individual timesteps, which only
-   gives instantaneous values.
-   → verify: summary + top-N lists returned for all three variables.
+3. **Continuity first.** `report(name='2d')` gives the surface's
+   `continuity_error` and `run` the 1D ones, all as fractions (0.01 is 1 %). Above
+   5 %, say that the map is unreliable before you show it.
 
-4. **Check global continuity.** `twod_get_mass_balance`. If the continuity
-   error fraction is large (>5%, or the user's own tolerance), warn that the
-   hazard map below may be unreliable before presenting it as fact.
+4. **Read the maxima** from the results file, one value per cell, in cell order:
+   `call(session_id=..., target='surface_output', method='read', args={'path': '/Mesh2_face_max_depth'})`,
+   and the same for `/Mesh2_face_max_velocity`, `/Mesh2_face_area`, `/Mesh2_face_x`,
+   `/Mesh2_face_y` and `/Mesh2_face_time_max_depth` (hours from the start). A long
+   array comes in pages: pass `next_offset` as `offset`, or a larger `limit`. If you
+   can run code beside the model, read a large mesh from the `.h5` file itself.
+   → verify: every array has `n_cells` values.
 
-5. **Get geometry for the hot-spot and flooded triangles.**
-   `twod_get_mesh_geometry(offset, limit)` (paginate as needed) to resolve
-   each hot-spot triangle's centroid and area -- needed to describe *where*
-   the hazard is and to compute flooded area, not just a triangle index.
+   *No 2D results file?* The model lacks `OUTPUT_FILE` in `[2D_OPTIONS]`. Add it to
+   a copy and run that, or stop the run one step before its end,
+   `run(until=<that time>)`, and read the same values from the running solver:
+   `inspect(target='surface2d', method='get_stat_max_depths')`,
+   `get_stat_max_velocities`, and per cell `get_triangle_area` and
+   `get_triangle_centroid`. They are gone once the run has ended.
 
-6. **Classify hazard and compute extent.** For each triangle with max depth
-   above a "wet" threshold (default 0.01 m, i.e. any standing water; ask if
-   the user wants a higher reporting floor), compute DxV = max_depth ×
-   max_velocity and classify into the low/moderate/high bands from the
-   Inputs step. Sum triangle areas per band to get flooded area (m²) and
-   percentage of total mesh area in each hazard class.
+5. **Classify the upper bound.** For each cell at or above the mapping depth take
+   D = maximum depth, V = maximum velocity and D × V, and give it the lowest class
+   whose three limits it meets.
 
-7. **Cross-reference 1D flooding for context.** `analysis_get_flooding_summary`
-   -- note which coupled nodes had 1D flood volume, since that's usually
-   what's driving the overland spread at those locations.
+6. **Settle the cells that matter:** the worst ones, and those where a lower D × V
+   would change the class. `timeseries(source=..., kind='cell', ids=['12', '40'], variable='depth', max_points=100000)`,
+   and again for `vx` and `vy`. The largest value of depth × √(vx² + vy²) over the
+   report times is a lower bound. When both bounds give one class, it is settled.
+   When they differ, report the range: a shorter report step narrows it.
+
+7. **Extent.** Add up the cell areas per class, in m² and as a share of the mesh.
+
+8. **What feeds it.** `report(name='flooding', top=...)` lists the nodes that spilled.
+   Name the ones near the worst cells.
+
+## Hazard classes
+
+| Class | D × V (m²/s) | D (m) | V (m/s) | Meaning |
+|---|---|---|---|---|
+| H1 | ≤ 0.3 | ≤ 0.3 | ≤ 2.0 | Generally safe for vehicles, people and buildings |
+| H2 | ≤ 0.6 | ≤ 0.5 | ≤ 2.0 | Unsafe for small vehicles |
+| H3 | ≤ 0.6 | ≤ 1.2 | ≤ 2.0 | Unsafe for vehicles, children and the elderly |
+| H4 | ≤ 1.0 | ≤ 2.0 | ≤ 2.0 | Unsafe for vehicles and people |
+| H5 | ≤ 4.0 | ≤ 4.0 | ≤ 4.0 | Unsafe for vehicles and people; buildings vulnerable to structural damage |
+| H6 | > 4.0 | | | Unsafe for vehicles and people; all building types vulnerable to failure |
+
+A cell beyond any H5 limit is H6. Source: Australian Institute for Disaster
+Resilience, Guideline 7-3 Flood Hazard (2017), Tables 1 and 2.
 
 ## Reporting requirements
 
-Write a user-reviewable report (not a temp file) containing:
-- Mesh size and whether the run's continuity error was acceptable.
-- Flooded area and % of mesh area, broken down by hazard class.
-- A hot-spot table: triangle index, centroid (x, y), max depth, max
-  velocity, DxV, hazard class -- for at least the requested `top_n`.
-- Which hazard thresholds were used (defaults or user-supplied), stated
-  explicitly so the classification is reproducible.
-- Any coupled 1D nodes flooding at/near the worst 2D hot spots.
+- The classification and the mapping depth used, beside every map and total.
+- Flooded area per class, in m² and as a share of the mesh.
+- The worst cells: number, position, maximum depth and its time, maximum velocity,
+  D × V as a range (step 6), class.
+- The spilling nodes near them, and the continuity errors.
+- The cell table as CSV in the output folder, so that the map can be redrawn.
 
 ## Guardrails
 
-- Never present a hazard classification without stating which thresholds
-  produced it -- these are convention, not a universal standard.
-- Don't skip the continuity check (step 4) -- a hazard map built on a run
-  with a large mass-balance error is misleading, not just imprecise; flag it
-  instead of silently reporting numbers.
-- `twod_get_stats` reports magnitudes accumulated over the whole simulation,
-  not a single instant -- be explicit in the report that "max velocity" means
-  "the worst velocity observed at that triangle at any point in the run," not
-  a simultaneous depth+velocity snapshot at one timestep. If the user
-  specifically needs a simultaneous snapshot (e.g. peak-of-storm state),
-  say so and use `twod_get_state_bulk` at a chosen time instead.
+- Say "largest during the run", never "at the peak": the maxima of depth and
+  velocity can be hours apart.
+- Do not rebuild maxima from the time series. Report steps miss the peaks between
+  them; the stored maxima do not.
+- A value of `null` in a velocity array means that no velocity was available there.
+  Report such cells apart; do not count them as zero.
+- The mesh decides what can be seen: a curb or a wall narrower than a cell is not in
+  the result unless it was modeled.
+- Hazard classes describe the water only. Evacuation, warning time and access are
+  not in them.

@@ -62,7 +62,7 @@ mapping.
 
 - **Resources** for the engine catalog (`swmm://catalog`, `swmm://catalog/{target}`),
   sessions and bundled skills
-- **Workflow prompts and bundled skills** for capacity assessment, calibration, operational optimization, scenario management, verified narratives and model provenance
+- **Workflow prompts and bundled skills** for model checks, capacity assessment, design-storm checks, 2D flood mapping, calibration, operational optimization, scenario management, verified narratives and model provenance
 - **OAuth/JWT authentication** for HTTP transport, with `fastmcp`'s own providers
 - **Progress reporting** for long runs and **multi-session management**
 
