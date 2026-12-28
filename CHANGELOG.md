@@ -57,7 +57,9 @@ version is now `0.2.0.dev0`.
   `surface2d.rainfall_tags` reads and edits the `[2D_RAINFALL]` rows, and
   `surface2d.force_rainfall_bulk` forces many cells in one call. The gym toolset lists
   openswmm.gymnasium's `surface_rainfall` and `region_rainfall_factor` where it has them.
-- `call` runs `Solver.set_run_controller`, which names what drives a run.
+- `call` runs `Solver.set_run_controller`, which names what drives a run, and
+  `Solver.set_run_series`, which adds the RDII or land use series to the next run without
+  changing the model. Call it after any edits: a run that rebuilds an edited model forgets it.
 - **Particle tracking over 2D results.** `call` reaches the engine's `particle_tracker` and
   `particle_trace` targets. The tracker is a job the session keeps between calls: add
   sources (a `ParticleSource` is passed as JSON, e.g. `{"kind": "POINT", "points": [[x, y]]}`)
