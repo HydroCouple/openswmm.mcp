@@ -1,132 +1,45 @@
 # Resources
 
-The OpenSWMM MCP Server exposes model data through nine MCP resources using
-the `swmm://` URI scheme. Resources provide structured, read-only access to
-model metadata and simulation results without invoking tools.
+Resources give read-only access to the engine catalog, open sessions and the
+skills, using the `swmm://` URI scheme. Reading a resource costs no
+tool definition.
 
-## URI Scheme
+| URI | Contents |
+|---|---|
+| `swmm://catalog` | Every target the engine exposes (element kinds, sub-views, services, standalone targets) with its class and a one-line description |
+| `swmm://catalog/{target}` | Full catalog entries for one target, e.g. `swmm://catalog/node` or `swmm://catalog/forcing`: each field's type, units, access and lifecycle phases, each method's parameters |
+| `swmm://sessions` | Open sessions with their state and input file |
+| `swmm://session/{session_id}/summary` | Object counts, key options, simulation window and file paths for one session |
+| `swmm://skills` | Index of the skills: `name`, `description`, `source`, `tier`, `id`, `version`, `vendor`, and `unavailable` when a skill names tools or toolsets this server does not have |
+| `swmm://skills/{skill_name}` | A bundled skill's full `SKILL.md` body |
+| `swmm://skills/{component_id}/{skill_name}` | The `SKILL.md` body of a skill installed from the HydroCouple Registry, under a notice that says whose it is |
+| `swmm://ontology/context` | The water ontology's agent context: classes, relations and enumerations in brief, for grounding names. Vendored from water-ontology; `src/openswmm_mcp/ontology/SOURCE.yaml` names the commit |
 
-All resource URIs follow the pattern:
+The `describe` tool returns the same catalog information, filtered and with
+units resolved to a session's unit system.
 
-```
-swmm://sessions
-swmm://session/{session_id}/...
-```
+## Inspecting a session
 
-Where `{session_id}` is the identifier of an active simulation session (e.g.
-`"default"`).
-
-## Available Resources
-
-### `swmm://sessions`
-
-List all active simulation sessions.
-
-**Returns:** JSON array of session metadata objects, each containing:
-- `session_id` -- session identifier
-- `state` -- current lifecycle state
-- `working_dir` -- session working directory
-
-**Example:**
-```json
-[
-  {
-    "session_id": "default",
-    "state": "ended",
-    "working_dir": "/tmp/openswmm/default"
-  }
-]
+```mermaid
+flowchart TD
+    accTitle: Choosing a session resource or a catalog lookup
+    task["Choose a resource"] --> scope{"What do you need?"}
+    scope -->|Field definitions| catalog["Read swmm://catalog/node"]
+    scope -->|Model inventory| sessions["Read swmm://sessions"]
+    sessions --> summary["Read the selected session summary"]
+    scope -->|Session units| describe["Call describe for the session"]
 ```
 
----
+For field types and lifecycle phases, read the catalog directly. For an open model, use its session identifier in the summary URI. Use the session-aware tool for quantities in model units.
 
-### `swmm://session/{session_id}/summary`
+## Bundled and installed skills
 
-Model summary for the specified session.
-
-**Returns:** JSON object with:
-- `session_id`, `state`
-- `node_count`, `link_count`, `subcatchment_count`
-- `flow_units`, `route_model`
-- `start_time`, `end_time`, `routing_step`
-
----
-
-### `swmm://session/{session_id}/nodes`
-
-List all nodes in the model.
-
-**Returns:** JSON array of objects, each with `node_id`, `type`, and `index`.
-
----
-
-### `swmm://session/{session_id}/nodes/{node_id}`
-
-Detailed properties and runtime state for a single node.
-
-**Returns:** JSON object with:
-- `node_id`, `index`, `node_type`
-- `invert_elev`, `max_depth`
-- Runtime state (when simulation has run): `depth`, `head`, `volume`,
-  `lateral_inflow`, `overflow`
-
----
-
-### `swmm://session/{session_id}/links`
-
-List all links in the model.
-
-**Returns:** JSON array of objects, each with `link_id`, `type`, and `index`.
-
----
-
-### `swmm://session/{session_id}/links/{link_id}`
-
-Detailed properties and runtime state for a single link.
-
-**Returns:** JSON object with:
-- `link_id`, `index`, `link_type`
-- `from_node`, `to_node`, `length`, `roughness`
-- Runtime state (when simulation has run): `flow`, `depth`, `velocity`,
-  `capacity`
-
----
-
-### `swmm://session/{session_id}/subcatchments`
-
-List all subcatchments in the model.
-
-**Returns:** JSON array of objects, each with `subcatch_id` and `index`.
-
----
-
-### `swmm://session/{session_id}/mass_balance`
-
-Continuity errors and volumetric totals for the simulation.
-
-**Returns:** JSON object with:
-- `runoff_continuity_error`, `routing_continuity_error`
-- `quality_continuity_error` (may be `null`)
-- `runoff_total` -- breakdown of runoff volume components
-- `routing_total` -- breakdown of routing volume components
-
----
-
-### `swmm://session/{session_id}/options`
-
-The model's simulation options.
-
-**Returns:** JSON object with:
-- `flow_units`, `route_model`
-- `start_time`, `end_time`, `routing_step`
-
-## Using Resources
-
-Resources are accessed through the MCP `read_resource` method. In Claude Code,
-the LLM reads resources automatically when guided by prompts or when it
-needs structured model data.
-
-Resources complement tools: where tools perform actions and return results,
-resources provide passive data access. For example, a prompt might instruct
-the LLM to "read `swmm://session/default/summary`" to understand the model
-before deciding which analysis tools to invoke.
+`swmm://skills` lists two kinds of skill. A skill with `source` `package` is
+bundled with the server; its tier is `built-in`. A skill with `source`
+`installed` was installed on this computer from the HydroCouple Registry, by
+SWMMVis, into the per-user component folder (see
+[Configuration](../getting-started/configuration.md)). It is third-party unless its
+tier is `official` or `bundled`. The entry shows its component `id`, `version`,
+`vendor`, `repository` and `tier`, and its name is `<id>/<skill-name>`, so it can never take the name of a bundled
+skill. The server only reads that folder. It does not download, update or
+remove a skill.

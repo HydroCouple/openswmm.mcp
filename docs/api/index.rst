@@ -22,8 +22,8 @@ openswmm_mcp
 openswmm_mcp.server
 ~~~~~~~~~~~~~~~~~~~
 
-The FastMCP composition root.  Mounts every tool / resource / prompt
-sub-server.
+The FastMCP composition root: registers the core (and optional gym) tools and
+mounts the resource, prompt and skill sub-servers.
 
 .. automodule:: openswmm_mcp.server
    :members:
@@ -57,14 +57,6 @@ acquisition).
    :undoc-members:
    :show-inheritance:
 
-openswmm_mcp.models
-~~~~~~~~~~~~~~~~~~~
-
-.. automodule:: openswmm_mcp.models
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
 openswmm_mcp.errors
 ~~~~~~~~~~~~~~~~~~~
 
@@ -81,118 +73,34 @@ openswmm_mcp.auth
    :undoc-members:
    :show-inheritance:
 
-Backend Modules
----------------
+openswmm_mcp.catalog
+~~~~~~~~~~~~~~~~~~~~
 
-The backend layer abstracts the underlying SWMM engine so that the same
-tool surface can drive either the refactored ``openswmm.engine`` (v6.0)
-or the legacy SWMM 5 solver.
+Addressing, value coercion and JSON serialization over ``openswmm.engine.catalog``.
 
-openswmm_mcp.backends.base
-~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. automodule:: openswmm_mcp.backends.base
+.. automodule:: openswmm_mcp.catalog
    :members:
    :undoc-members:
    :show-inheritance:
 
-openswmm_mcp.backends.openswmm
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+openswmm_mcp.project
+~~~~~~~~~~~~~~~~~~~~
 
-.. automodule:: openswmm_mcp.backends.openswmm
+.. automodule:: openswmm_mcp.project
    :members:
    :undoc-members:
    :show-inheritance:
 
-openswmm_mcp.backends.legacy
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+openswmm_mcp.resources
+~~~~~~~~~~~~~~~~~~~~~~
 
-.. automodule:: openswmm_mcp.backends.legacy
+.. automodule:: openswmm_mcp.resources
    :members:
    :undoc-members:
    :show-inheritance:
 
-Utility Modules
----------------
-
-openswmm_mcp._util.formatting
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. automodule:: openswmm_mcp._util.formatting
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-openswmm_mcp._util.validation
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. automodule:: openswmm_mcp._util.validation
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-Tool Modules
-------------
-
-Each tool module exposes a FastMCP sub-server whose tools are mounted
-under the matching namespace prefix (e.g. ``tools.nodes`` →
-``nodes_*`` tools).
-
-openswmm_mcp.tools.lifecycle
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. automodule:: openswmm_mcp.tools.lifecycle
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-openswmm_mcp.tools.query
-~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. automodule:: openswmm_mcp.tools.query
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-openswmm_mcp.tools.forcing
-~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. automodule:: openswmm_mcp.tools.forcing
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-openswmm_mcp.tools.controls
-~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. automodule:: openswmm_mcp.tools.controls
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-openswmm_mcp.tools.analysis
-~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. automodule:: openswmm_mcp.tools.analysis
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-openswmm_mcp.tools.building
-~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. automodule:: openswmm_mcp.tools.building
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-openswmm_mcp.tools.editing
-~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. automodule:: openswmm_mcp.tools.editing
-   :members:
-   :undoc-members:
-   :show-inheritance:
+Tools
+-----
 
 openswmm_mcp.tools.model
 ~~~~~~~~~~~~~~~~~~~~~~~~
@@ -202,120 +110,124 @@ openswmm_mcp.tools.model
    :undoc-members:
    :show-inheritance:
 
-openswmm_mcp.tools.nodes
-~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. automodule:: openswmm_mcp.tools.nodes
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-openswmm_mcp.tools.links
-~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. automodule:: openswmm_mcp.tools.links
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-openswmm_mcp.tools.subcatchments
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. automodule:: openswmm_mcp.tools.subcatchments
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-openswmm_mcp.tools.inflows
-~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. automodule:: openswmm_mcp.tools.inflows
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-openswmm_mcp.tools.pollutants
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. automodule:: openswmm_mcp.tools.pollutants
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-openswmm_mcp.tools.quality
-~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. automodule:: openswmm_mcp.tools.quality
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-openswmm_mcp.tools.tables
+openswmm_mcp.tools.access
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-.. automodule:: openswmm_mcp.tools.tables
+.. automodule:: openswmm_mcp.tools.access
    :members:
    :undoc-members:
    :show-inheritance:
 
-openswmm_mcp.tools.infrastructure
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+openswmm_mcp.tools.results
+~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-.. automodule:: openswmm_mcp.tools.infrastructure
+.. automodule:: openswmm_mcp.tools.results
    :members:
    :undoc-members:
    :show-inheritance:
 
-openswmm_mcp.tools.hotstart
+openswmm_mcp.tools.scenario
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-.. automodule:: openswmm_mcp.tools.hotstart
+.. automodule:: openswmm_mcp.tools.scenario
    :members:
    :undoc-members:
    :show-inheritance:
 
-openswmm_mcp.tools.spatial_quality
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+openswmm_mcp.tools.gym
+~~~~~~~~~~~~~~~~~~~~~~
 
-.. automodule:: openswmm_mcp.tools.spatial_quality
+.. automodule:: openswmm_mcp.tools.gym
    :members:
    :undoc-members:
    :show-inheritance:
 
-openswmm_mcp.tools.geopackage
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. automodule:: openswmm_mcp.tools.geopackage
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-openswmm_mcp.tools.twod
+openswmm_mcp.tools.code
 ~~~~~~~~~~~~~~~~~~~~~~~
 
-.. automodule:: openswmm_mcp.tools.twod
+.. automodule:: openswmm_mcp.tools.code
    :members:
    :undoc-members:
    :show-inheritance:
 
-Resource Modules
-----------------
+Gym support
+-----------
 
-openswmm_mcp.resources.model
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+The environment spec layer (``EnvConfig``, the kind registry and the env
+manager) lives in ``openswmm_gymnasium.spec``; these modules add storage,
+background jobs and the tool implementations.
 
-.. automodule:: openswmm_mcp.resources.model
+openswmm_mcp.gym_support.store
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: openswmm_mcp.gym_support.store
    :members:
    :undoc-members:
    :show-inheritance:
 
-Prompt Modules
---------------
+openswmm_mcp.gym_support.jobs
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: openswmm_mcp.gym_support.jobs
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+openswmm_mcp.gym_support.config_tools
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: openswmm_mcp.gym_support.config_tools
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+openswmm_mcp.gym_support.run_tools
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: openswmm_mcp.gym_support.run_tools
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+openswmm_mcp.gym_support.score_tools
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: openswmm_mcp.gym_support.score_tools
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+Prompts and skills
+------------------
 
 openswmm_mcp.prompts.workflows
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. automodule:: openswmm_mcp.prompts.workflows
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+openswmm_mcp.skills
+~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: openswmm_mcp.skills
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+openswmm_mcp.skills.installed
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: openswmm_mcp.skills.installed
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+openswmm_mcp._util.validation
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automodule:: openswmm_mcp._util.validation
    :members:
    :undoc-members:
    :show-inheritance:

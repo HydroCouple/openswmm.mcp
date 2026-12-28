@@ -1,567 +1,369 @@
 # Tools
 
-The OpenSWMM MCP server exposes **473 tools** across **22 domain
-namespaces**.  Every tool is a FastMCP `@tool` decorated function in
-`src/openswmm_mcp/tools/<namespace>.py` that returns either a plain
-value or a Pydantic model from `openswmm_mcp.models`.
+The server registers 16 core tools. Optional toolsets add 5 gym tools, 9 platform tools and 3 ledger tools. The stdio transport also supports the opt-in `run_python` tool.
 
-Tools are namespaced: a function `open_model` in `tools/lifecycle.py`
-is mounted as the MCP tool `lifecycle_open_model`.  Every tool in the
-tables below follows that `<namespace>_<function>` convention.
+The engine exposes over a thousand functions. Instead of one tool per function,
+six generic tools (`describe`, `find`, `get`, `set`, `inspect`, `call`) read the engine's
+machine-readable catalog (`openswmm.engine.catalog`) and dispatch supported fields and methods by their catalog paths. New scalar
+fields and JSON-compatible method arguments often need no new tool code;
+lifecycle operations, callbacks, standalone construction and optional native
+features still have explicit boundaries (see below).
 
-For full parameter signatures, return types, and docstrings see the
-auto-generated {doc}`/api/index` — every namespace has its own
-section there.
+## Core tools
 
-## At a glance
+| Tool | What it does |
+|---|---|
+| `open_model(path?, session_id, lenient, mode)` | Open a `.inp` model or a `.gpkg` project into a session, or start an empty model when `path` is omitted. Returns counts, key options, the time window, file paths, warnings and input errors with their section and line. `mode="metadata"` or `"period"` reads only part of a large `.inp` (see below). |
+| `run(session_id, until, max_steps)` | Advance the simulation: `until="end"` (and write the report), an ISO datetime, or `"+<n>[s\|m\|h\|d]"`; `max_steps` for step-wise control. Reports progress; returns continuity errors when finished. |
+| `session(action, session_id, new_session_id, offset, limit)` | `list`, `state` (with a page of the input errors), `close`, `clone` (hot-start state into a new session) or `reset` (reopen at the start). |
+| `save(session_id, path, format, profile)` | Write the model (`inp`, `gpkg`, `hdf5`), a hot-start file, the report, or a project's uncommitted changes as a patch (`swmmpatch`). `profile="SWMM5"` writes a SWMM 5 compatible `.inp`. |
+| `describe(topic, session_id)` | Discover the engine: element kinds, services, fields (type, units, read/write, lifecycle phases) and method signatures; `enum:<Name>`; `output` for time-series variables; `capabilities` for what this engine build can do. |
+| `find(session_id, kind, pattern, type, where)` | List element IDs filtered by regex, subtype (`"STORAGE"`) and a field predicate (`"stats.max_depth > 2"`). |
+| `get(session_id, kind, fields, ids, limit, offset)` | Read fields as a table. All elements use the engine's bulk arrays where they exist. Works for services too (`kind="mass_balance"`). |
+| `set(session_id, kind, changes)` | Write fields: `[{"id": "C1", "field": "roughness", "value": 0.015}]`. Each change is validated and reported individually. |
+| `inspect(session_id, target, method, args, offset, limit)` | Run a cataloged method that only reads (the engine catalog gives it the effect `read`), with the same targets as `call`. Marked read-only, so a client can approve it without approving changes. A method that changes something is refused and names `call`. |
+| `call(session_id, target, method, args, offset, limit)` | Run a cataloged method that changes the model or engine state, or reads or writes a file (effect `write`, `structural` or `file`), on a service (`"forcing"`), an element (`"node:OUT1.outfall"`), a standalone target (`"hotstart"`, `"builder"`, ...) or a function module (`"datetime"`). |
+| `edit(session_id, action, kind, ids, ...)` | Structural edits: `add`, `delete`, `preview_delete`, `rename`, `convert`, and `change_units` for the whole model. |
+| `scenario(session_id, action, ...)` | Version control for a session opened from a `.gpkg` project: commits, scenarios, milestones, comparisons, reverts and patches (see below). |
+| `timeseries(source, kind, ids, variable, start, end, max_points, live)` | Result series from a finished session, an `.out` or a 2D `.h5` file, with peak-preserving downsampling. `kind` is `node`, `link`, `subcatchment`, `system`, `cell` or `edge`; `variable="quality:TSS"` for pollutants. `live=true` reads a session that is still running. |
+| `report(session_id, name)` | `summary`, `mass_balance`, `flooding`, `capacity`, `storage`, `pumps`, `subcatchments`, `statistics`, `quality`, `2d`, `groundwater`. |
+| `compare(a, b, kind, variable)` | Two sessions, `.out` files or an observed CSV: per-element peak, volume, RMSE, NSE, bias and Kling-Gupta efficiency (openswmm.gymnasium's `rewards.fit`, the same code calibration objectives use). |
+| `export(session_id, path, kind, fields \| variable, format, ref)` | Write a field table or a result series to CSV or JSON; from a project, one revision as `.inp` (`format="inp_revision"`) or its history as PROV-JSON (`format="prov"`). |
 
-| Namespace | Tools | Purpose |
-|-----------|------:|---------|
-| `lifecycle_*` | 23 | Open / step / run / close models (incl. lenient open + open-diagnostics read-back), list sessions, manage event windows, steady-state skip, runoff-interface files. |
-| `query_*` | 7 | Read-only "what does this model contain?" queries (nodes, links, subcatchments, gages, pollutants, system summary, free-form search). |
-| `model_*` | 38 | Project-level metadata: title, options + extension options, CRS, unit system, scalar user flags + user-flag schema / per-object values, plugins, file-section paths + typed external-file path slots, aquifer / snowpack listings, pattern factors, report start. |
-| `building_*` | 13 | Programmatic model construction: nodes, links, subcatchments, gages, options, time series, curves, pollutants, validation + write. |
-| `editing_*` | 14 | In-place edits on a parsed model: cascade-delete + impact analysis (nodes, links, subcatchments, gages, tables, transects, pollutants, patterns, aquifers, snowpacks, LID controls, streets, inlets, land uses, hydrographs), type conversion, property setters, renames, gage scale factor. |
-| `nodes_*` | 40 | Per-node accessors: bulk arrays, storage curves, outfall configuration, dividers, exfiltration, quality, tags, head boundary. |
-| `links_*` | 56 | Per-link accessors: bulk arrays, control settings, pump / weir / orifice / outlet / culvert parameters, cross-section, tags, statistics. |
-| `subcatchments_*` | 38 | Per-subcatchment accessors: runoff state, infiltration (incl. model switch), coverage, ponded quality, statistics, tags, outlet routing, aquifer / groundwater assignment + `[GROUNDWATER]` params. |
-| `inflows_*` | 35 | External / DWF / RDII inflows, unit hydrographs, exponential IA decay — full read / edit / remove lifecycle. |
-| `controls_*` | 11 | SWMM control rules: add, clear, validate, remove one rule, find rules referencing an object, set link setting / status. |
-| `forcing_*` | 11 | Per-step overrides (lateral inflow, rainfall, PET, link control, link quality) and climate-evaporation read-back. |
-| `pollutants_*` | 23 | Pollutant identity + properties (decay, rain/GW/RDII/DWF concentrations, co-pollutant, snow-only, runtime injection). |
-| `quality_*` | 14 | Buildup / washoff / treatment kinetics; landuse and street-sweeping setup. |
-| `tables_*` | 16 | Time series, curves, patterns; type query, lookup helpers, pattern removal. |
-| `infrastructure_*` | 34 | Transects (full profile / bank / encroachment / modifier editing), streets, inlets, LID controls and LID-usage (add / count / get / remove). |
-| `hotstart_*` | 10 | Hot-start save / load, state seeding, session cloning, scheduled-save registry. |
-| `analysis_*` | 22 | Post-run analytics: statistics, mass balance, flooding / capacity summaries, quality losses, scenario compare, results export, full output-reader breadth (snapshot + series + attribute). |
-| `spatial_*` | 17 | Coordinates, polylines, polygons, CRS, gage coords, bulk node coords, project-wide geometry export, LID placement. |
-| `geopackage_*` | 14 | GeoPackage I/O: plugin registration, open, list simulations, read result series / summaries, raw SQL scalars, topology, compare simulated vs observed, observed-value writes. |
-| `twod_*` | 28 | 2D overland-flow surface: mesh queries + edits (vertex Z, triangle Manning's n, triangle/vertex tags, vertex→node coupling), per-triangle / per-vertex state (incl. vertex render depths), edge geometry, statistics + mass balance, runtime forcing, solver parameters, edge boundary conditions, edge conveyance. |
-| `datetime_*` | 6 | Pure SWMM-DateTime conversion utilities (encode / decode / arithmetic) — no open session required. |
-| `gym_*` | 23 | RL / optimization orchestration via `openswmm.gymnasium`: declarative env configs, episode rollouts, interactive LLM-as-controller stepping, background design- and policy-search jobs (random / grid / Platypus MOEAs), reactive `control_curve` policy tuning + decode, Pareto scoring, apply-design model bridge. See {doc}`/user-guide/optimization`. |
+### Addressing
 
-----
+- **Element kinds** are `node`, `link`, `subcatchment`, `gage`, `pollutant`,
+  `landuse`, `pattern`, `table`, and the reaction `species`, `coefficient` and
+  `term` collections. Sub-view fields use a dotted path: `stats.max_depth`,
+  `storage.functional`, `pump.startup_depth`, `xsect.g1`.
+- **Services** are everything else reachable from a model: `forcing`,
+  `options`, `climate`, `controls`, `inflows`, `infrastructure.lids`,
+  `surface2d.groundwater.transport`, and so on. `describe()` lists them.
+- **`inspect` or `call`**: `describe` lists each method with its `tool`. Methods the
+  engine catalog marks `read` run through `inspect`; every other method runs through
+  `call`. Each tool refuses the other's methods and names the right one. The read-only
+  tools (`describe`, `find`, `get`, `inspect`, `timeseries`, `report`, `compare`) carry the
+  MCP read-only hint; `set`, `call`, `edit` and `scenario` carry the destructive hint.
+- **Long results** come in pages. `inspect` and `call` return 2,000 entries of an array
+  unless `limit` says otherwise, and add `"truncated": true` when one was cut; `get`
+  returns 200 rows. When there is more, `next_offset` is the `offset` to read on from.
+- **Elements** in `inspect` and `call` are `<kind>:<id>[.<subview>]`; IDs may contain dots
+  (`node:MH.1.outfall`).
+- **A conduit's section** is one field of the link, `[shape, g1, g2, g3, g4]`:
+  `{"id": "C1", "field": "xsect", "value": ["CIRCULAR", 3.0, 0, 0, 0]}`. `xsect.g1` and the
+  other parts are for reading.
+- **Standalone targets** take their constructor arguments in `args`: `xsect`
+  takes `shape`, `geom1`..`geom4` and `units` (or a `from` spec such as
+  `{"method": "from_street", ...}`); `geopackage`, `hotstart` and `surface_output` take
+  `path`; `output`, `trace` and `heat_snapshot` read the session's results or network;
+  `builder` takes nothing. The session opens and closes these readers itself.
+- **Particle tracking** runs on saved 2D results. `particle_tracker` is a job the session
+  keeps between calls: add sources (`add_source` with
+  `{"source": {"kind": "POINT", "points": [[x, y]]}}`) and targets, then `run` writes a
+  trace file. It tracks the session's own 2D output unless `results_path` names another
+  results file, and `close` discards the job. Its numerics and release schedule are the
+  fields `settings` and `schedule`: read them with `get` on kind `particle_tracker` and
+  change them with `set`, where the value names only the fields to change, e.g.
+  `{"field": "schedule", "value": {"particle_count": 200}}`; `id` (`ids` for `get`) names
+  another results file. `particle_trace` reads a trace file: the one the job wrote, or the
+  one `path` names.
+- **2D rainfall.** `surface2d.rainfall_tags` holds the `[2D_RAINFALL]` rows that give the
+  cells of a region tag their own gage and factor: `inspect(target="surface2d.rainfall_tags",
+  method="items")` lists them, and `call(..., method="set_item", args={"key": "URBAN",
+  "value": {"gage": "RG1", "factor": 0.8}})` sets one before the run. To drive rain during a
+  run, `call(target="surface2d", method="force_rainfall_bulk", args={"values": [...],
+  "cells": [...], "persist": "PERSIST"})` takes rates in m/s for the listed cells, or for
+  every cell without `cells`.
+- **Enums** are passed and returned by name (`"JUNCTION"`, `"PERSIST"`).
+- **Units** follow each catalog member, including fixed SI/temperature units; `describe(..., session_id=...)` and every
+  `get` response name them (`ft`, `CFS`, `ft3`, ...).
+- **Files** in arguments resolve against `OPENSWMM_MCP_WORKING_DIR`.
 
-## Calling tools
+### Authoring a model with `builder`
 
-Every tool is invoked through MCP's standard `tools/call` request.  In
-Claude Code, Claude Desktop, or any MCP client this happens implicitly
-when the LLM decides to call a tool; if you are driving the server
-programmatically the JSON-RPC envelope looks like:
+`builder` is a `ModelBuilder` kept by the session, for writing a model from
+scratch without running it. Its methods take positional indices: elements are
+numbered in the order they are added, and `add_node` / `add_link` return an
+error code (`0` on success), not the index. Type and shape arguments are the
+integer codes of `NodeType`, `LinkType` and `XSectShape` (`describe("enum:NodeType")`).
 
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "tools/call",
-  "params": {
-    "name": "lifecycle_open_model",
-    "arguments": {
-      "inp_path": "/abs/path/to/model.inp",
-      "session_id": "default"
-    }
-  }
-}
+```text
+open_model(session_id="b")                                   # a session to hold the builder
+call("b", "builder", "add_node", {"node_id": "J1", "node_type": 0})   # JUNCTION, index 0
+call("b", "builder", "add_node", {"node_id": "O1", "node_type": 1})   # OUTFALL, index 1
+call("b", "builder", "add_link", {"link_id": "C1", "link_type": 0})   # CONDUIT, index 0
+call("b", "builder", "set_node_invert", {"idx": 0, "elev": 10.0})
+call("b", "builder", "set_node_invert", {"idx": 1, "elev": 9.0})
+call("b", "builder", "set_link_nodes", {"idx": 0, "from_node": 0, "to_node": 1})
+call("b", "builder", "set_link_xsect", {"idx": 0, "shape": 0, "g1": 1.0})   # CIRCULAR
+call("b", "builder", "set_option", {"key": "START_DATE", "value": "01/01/2026"})
+call("b", "builder", "write", {"path": "built.inp"})
+open_model(path="built.inp", session_id="run")
 ```
 
-All session-bound tools accept a `session_id` argument (default
-`"default"`) so multiple independent simulations can coexist in the
-same server process — see {doc}`/developer/architecture` for the
-session model.
-
-----
-
-## Lifecycle (`lifecycle_*`)
-
-Opens a model and drives its state-machine: `OPENED → INITIALIZED →
-RUNNING → ENDED → CLOSED`.  Also manages event windows and the
-steady-state skip optimisation.
-
-Tools: `open_model`, `get_open_diagnostics`, `run_simulation`,
-`step_simulation`, `get_simulation_time`, `get_simulation_state`,
-`close_model`, `list_sessions`, `events_count`, `events_get`,
-`events_add`, `events_set`, `events_remove`, `events_clear`,
-`is_between_events`, `get_steady_state_skip`, `set_steady_state_skip`.
-
-`open_model` accepts `lenient_open=True` (new engine only): a permissive
-open that records post-parse validation problems instead of raising and
-leaves the session in the editable `opened` state (the model is *not*
-initialised). Read the recorded issues with `get_open_diagnostics`
-(`errors` / `warnings` accumulators), fix them via the editing tools,
-then initialise / run.
-
-Worked example — open and run to completion:
-
-```python
-lifecycle_open_model(
-    inp_path="/models/site_drainage.inp",
-    session_id="run1",
-    rpt_path="/out/site_drainage.rpt",
-    out_path="/out/site_drainage.out",
-    engine="openswmm",
-)
-lifecycle_run_simulation(session_id="run1")
-lifecycle_close_model(session_id="run1")
-```
-
-----
-
-## Query (`query_*`)
-
-Read-only structural queries on the parsed model — useful when the
-LLM needs to learn what the model contains before acting on it.
-
-Tools: `get_node_info`, `get_link_info`, `get_subcatchment_info`,
-`get_gage_info`, `get_pollutant_info`, `get_system_summary`,
-`find_elements`.
-
-Worked example — locate every outfall node:
-
-```python
-query_find_elements(
-    session_id="run1",
-    element_type="node",
-    filter={"type": "OUTFALL"},
-)
-```
-
-----
-
-## Model (`model_*`)
-
-Project-level metadata that lives outside any element table: input
-title, simulation options (`[OPTIONS]` and extension options), CRS,
-unit system, user flags (scalar scratch slots plus the `[USER_FLAGS]`
-schema and `[USER_FLAG_VALUES]` per-object values), plugins,
-file-section paths and the typed external-file path slots.
-
-Tools: `get_title_count`, `get_title_line`, `get_title`,
-`add_title_line`, `set_title`, `clear_title`, `get_option`,
-`set_option`, `get_option_ext`, `set_option_ext`, `get_crs`,
-`get_unit_system`, `get_pattern_factors`, `get_report_start`,
-`set_report_start`, `list_aquifers`,
-`list_snowpacks`,
-`get_userflag_bool` / `set_userflag_bool`, `get_userflag_int` /
-`set_userflag_int`, `get_userflag_real` / `set_userflag_real`,
-`userflag_define`, `userflag_undefine`, `userflag_list_defs`,
-`userflag_get_value`, `userflag_set_value`, `userflag_clear_value`,
-`plugins_count`, `plugin_get`, `plugin_set`, `plugin_remove`,
-`files_get`, `files_set`, `file_path_get`, `file_path_set`,
-`write_with_plugin`.
-
-User-flag schema tools carry typed definitions (`BOOLEAN` / `INTEGER` /
-`REAL` / `STRING`) and per-object values keyed by object type + name
-(e.g. tag node `J1` with `PRIORITY = 2`); values round-trip through the
-INP `[USER_FLAGS]` / `[USER_FLAG_VALUES]` sections. The typed
-external-file path slots (`file_path_get` / `file_path_set`) reach every
-external-file reference in the model — interface files, the climate
-file, per-gage data files, per-series data files, hot-start saves — and
-report both the engine-resolved absolute path and the original token as
-authored.
-
-----
-
-## Building (`building_*`)
-
-Build a model in memory before (or instead of) loading a `.inp` file.
-
-Tools: `create_model`, `add_node`, `pop_last_node`, `add_link`,
-`pop_last_link`, `add_subcatchment`, `add_gage`, `add_pollutant`,
-`set_option`, `add_timeseries`, `add_curve`, `validate_model`,
-`write_model`.
-
-Worked example — a two-node, one-conduit model:
-
-```python
-building_create_model(session_id="new1")
-building_add_node(session_id="new1", id="J1",   type="JUNCTION")
-building_add_node(session_id="new1", id="OUT1", type="OUTFALL")
-building_add_link(
-    session_id="new1", id="C1", type="CONDUIT",
-    from_node="J1", to_node="OUT1",
-)
-building_validate_model(session_id="new1")
-building_write_model(session_id="new1", path="/out/new1.inp")
-```
-
-----
-
-## Editing (`editing_*`)
-
-In-place mutation of an already-parsed model.  Deletions cascade
-through dependent objects (links removed when a node is deleted,
-inflows removed with their node, etc.) — see
-{doc}`/developer/architecture` for the cascade policy.
-
-Tools: `analyze_impact`, `delete_object`, `convert_node`,
-`convert_link`, `set_node_properties`, `set_link_properties`,
-`set_subcatchment_properties`, `configure_gage`,
-`get_gage_scale_factor`, `set_gage_scale_factor`, `rename_node`,
-`rename_link`, `rename_subcatchment`, `rename_gage`.
-
-`analyze_impact` and `delete_object` dispatch on `object_type`, which is
-one of `node`, `link`, `subcatchment`, `gage`, `table`, `transect`,
-`pollutant`, `pattern`, `aquifer`, `snowpack`, `lid`, `street`, `inlet`,
-`landuse`, or `hydrograph`. Both return the same impact report (the list
-of objects that were, or would be, deleted or nullified).
-
-Worked example — preview a delete, then commit:
-
-```python
-preview = editing_analyze_impact(
-    session_id="run1", object_type="node", object_id="J5",
-)
-# inspect preview.impacts …
-editing_delete_object(session_id="run1", object_type="node", object_id="J5")
-```
-
-----
-
-## Nodes (`nodes_*`)
-
-Fine-grained per-node accessors.  Bulk arrays let you pull every
-node's depth / head / inflow / overflow / quality in one call.
-
-Tools: bulk getters (`get_depths_bulk`, `get_heads_bulk`,
-`get_inflows_bulk`, `get_overflows_bulk`, `get_quality_bulk`,
-`set_depths_bulk`, `set_lat_inflows_bulk`, `get_ids_bulk`); storage parameters
-(`get_storage_curve` / `set_storage_curve`,
-`get_storage_functional` / `set_storage_functional`,
-`get_storage_seep_rate` / `set_storage_seep_rate`,
-`get_exfil_params` / `set_exfil_params`); outfall configuration
-(`get_outfall_type`, `set_outfall_type`, `get_outfall_param`,
-`set_outfall_stage`, `set_outfall_tidal`, `set_outfall_timeseries`,
-`get_outfall_tidal`, `get_outfall_timeseries`,
-`get_outfall_flap_gate` / `set_outfall_flap_gate`,
-`get_outfall_route_to` / `set_outfall_route_to`); dividers
-(`get_divider_type` / `set_divider_type`); quality
-(`get_quality`, `set_quality_mass_flux`); tags
-(`get_tag` / `set_tag`); statistics
-(`stat_max_depth`, `stat_max_overflow`, `stat_vol_flooded`,
-`stat_time_flooded`); helpers (`depth_from_volume`,
-`set_head_boundary`).
-
-----
-
-## Links (`links_*`)
-
-Fine-grained per-link accessors plus link-statistic accumulators.
-
-Tools: bulk arrays (`get_flows_bulk`, `get_depths_bulk`,
-`get_quality_bulk`, `set_flows_bulk`, `get_ids_bulk`,
-`get_control_settings_bulk`, `get_target_settings_bulk`); control settings
-(`get_control_setting` / `set_control_setting`,
-`get_target_setting` / `set_target_setting`,
-`get_closed` / `set_closed`); pumps
-(`get_pump_curve` / `set_pump_curve`,
-`get_pump_init_state` / `set_pump_init_state`,
-`get_pump_shutoff_depth` / `set_pump_shutoff_depth`,
-`get_pump_startup_depth` / `set_pump_startup_depth`); culverts and barrels
-(`get_barrels` / `set_barrels`,
-`get_culvert_code` / `set_culvert_code`); losses + flap gates
-(`get_loss_coeff` / `set_loss_coeff`,
-`get_seep_rate` / `set_seep_rate`,
-`get_flap_gate` / `set_flap_gate`); weir / orifice
-(`get_crest_height` / `set_crest_height`,
-`get_discharge_coeff` / `set_discharge_coeff`,
-`get_end_contractions` / `set_end_contractions`,
-`get_orifice_open_close_rate` / `set_orifice_open_close_rate`); outlets
-(`get_outlet_expon` / `set_outlet_expon`,
-`get_outlet_rating_type` / `set_outlet_rating_type`);
-cross-section (`get_xsect`); tags (`get_tag` / `set_tag`); quality
-(`get_quality`); power (`hyd_power`); statistics
-(`stat_max_flow`, `stat_max_velocity`, `stat_max_filling`,
-`stat_vol_flow`, `stat_surcharge_time`, `stat_pump_cycles`,
-`stat_pump_on_time`, `stat_pump_volume`).
-
-----
-
-## Subcatchments (`subcatchments_*`)
-
-Per-subcatchment hydrology + quality.
-
-Tools: bulk arrays (`get_runoff_bulk`, `get_quality_bulk`,
-`get_ids_bulk`); state
-(`get_runoff`, `get_rainfall`, `get_evap`, `get_groundwater`,
-`get_snow_depth`, `get_infil`); coverage
-(`get_coverage`, `set_coverage`); routing
-(`set_outlet_subcatchment`); infiltration
-(`get_infil_model`, `get_infil_horton` / `set_infil_horton`,
-`get_infil_green_ampt` / `set_infil_green_ampt`,
-`get_infil_curve_number` / `set_infil_curve_number`,
-`set_infil_model`); aquifer / groundwater
-(`aquifer_get_param` / `aquifer_set_param`,
-`get_aquifer` / `set_aquifer`, `get_gw_node` / `set_gw_node`,
-`get_gw_params` / `set_gw_params`); quality
-(`get_quality`, `get_ponded_quality`, `set_ponded_quality`);
-tags (`get_tag` / `set_tag`);
-statistics (`stat_precip`, `stat_runoff_vol`, `stat_max_runoff`).
-
-The aquifer/groundwater setters assign or detach the subcatchment's
-aquifer (`set_aquifer`, pass `-1` to detach) and groundwater receiving
-node (`set_gw_node`), and read/write the `[GROUNDWATER]` flow parameters
-(`get_gw_params` / `set_gw_params`, which require an aquifer to be
-assigned).
-
-----
-
-## Inflows (`inflows_*`)
-
-External time-series inflows, dry-weather flow (DWF), RDII, unit
-hydrographs (`[HYDROGRAPHS]`), and exponential initial-abstraction
-decay (`[RDII_DECAY]`).
-
-Tools: external (`add_external`, `get_external`, `remove_external`,
-`set_external_baseline`, `set_external_scale`, `ext_inflow_count`); DWF
-(`add_dwf`, `get_dwf`, `remove_dwf`, `set_dwf_baseline`, `dwf_count`);
-RDII (`add_rdii`, `get_rdii`, `remove_rdii`,
-`rdii_count`); unit hydrographs (`add_hydrograph`,
-`get_hydrograph`, `hydrograph_count`, `add_hydrograph_gage`,
-`get_hydrograph_gage`, `hydrograph_gage_count`,
-`hydrograph_group_count`, `list_hydrograph_groups`,
-`set_hydrograph_rtk`, `set_hydrograph_ia`, `remove_hydrograph_entry`,
-`remove_hydrograph_group`, `clear_hydrograph_group_months`,
-`rename_hydrograph_group`, `set_hydrograph_gage`); IA decay
-(`add_rdii_decay`, `get_rdii_decay`, `rdii_decay_count`,
-`set_rdii_decay`, `remove_rdii_decay`).
-
-----
-
-## Controls (`controls_*`)
-
-SWMM control rules (`[CONTROLS]`).
-
-Tools: `count`, `get_rule`, `get_id`, `list_rules`, `add_rule`,
-`validate_rule`, `clear_rules`, `remove_rule`, `find_references`,
-`set_link_setting`, `set_link_status`.
-
-`remove_rule` deletes a single rule by index (later rules renumber down);
-`find_references` returns the indices of rules that reference an object by
-name — call it before deleting or renaming an object to see which rules
-are affected.
-
-----
-
-## Forcing (`forcing_*`)
-
-Per-step overrides — useful for closed-loop or interactive control.
-
-Tools: `set_forcing`, `set_persistent_forcing`, `clear_forcing`,
-`set_link_control`, `add_control_rule`, `set_rainfall_override`,
-`set_link_quality`, `get_climate_evap_rate`.
-
-`get_climate_evap_rate` reads back the climate-derived PET rate the
-engine would apply on its own (in/day US, mm/day SI) so a client can
-compose its own adjustment and prescribe the result via
-`set_forcing(target_type="subcatchment", variable="evap")`.
-
-----
-
-## Pollutants (`pollutants_*`)
-
-Identity and properties of the modeled pollutants, plus runtime
-injection.
-
-Tools: identity (`count`, `add`); properties
-(`get_units`,
-`get_kdecay` / `set_kdecay`,
-`get_rain_conc` / `set_rain_conc`,
-`get_gw_conc` / `set_gw_conc`,
-`get_rdii_conc` / `set_rdii_conc`,
-`get_dwf_conc` / `set_dwf_conc`,
-`get_init_conc` / `set_init_conc`,
-`get_mwt` / `set_mwt`,
-`get_snow_only` / `set_snow_only`,
-`get_co_pollutant` / `set_co_pollutant`); runtime injection
-(`set_node_quality`, `set_link_quality`).
-
-----
-
-## Quality (`quality_*`)
-
-Buildup / washoff / treatment kinetics, landuse identity, sweeping.
-
-Tools: landuse (`landuse_count`, `landuse_add`, `landuse_id`,
-`landuse_index`); sweeping (`get_sweep_interval` /
-`set_sweep_interval`, `get_sweep_removal` / `set_sweep_removal`);
-buildup (`buildup_get`, `buildup_set`); washoff (`washoff_get`,
-`washoff_set`); treatment (`treatment_get`, `treatment_clear`).
-
-----
-
-## Tables (`tables_*`)
-
-Time series, curves, and patterns — the shared "table" abstraction in
-SWMM.
-
-Tools: identity (`count`, `get_id`, `get_index`, `get_type`); add
-(`add_timeseries`, `add_curve`); points (`add_point`, `get_point`,
-`get_point_count`, `get_points`, `clear_points`, `lookup`); patterns
-(`pattern_count`, `pattern_add`, `pattern_set_factors`,
-`pattern_remove`).
-
-----
-
-## Date/time (`datetime_*`)
-
-Pure SWMM-DateTime conversion utilities — thin wrappers over the SWMM
-DateTime C API. A SWMM DateTime is a `double` whose integer part is days
-since 1899-12-30 and whose fractional part is the time-of-day fraction.
-These tools take no `session_id` and touch no engine state, so they work
-without an open model.
-
-Tools: `encode_date`, `encode_time`, `decode_date`, `decode_time`,
-`add_seconds`, `time_diff`.
-
-----
-
-## Infrastructure (`infrastructure_*`)
-
-Transects, streets, inlets, LID controls.
-
-Tools: transects (`transect_count`, `add_transect`, `remove_transect`,
-`set_transect_roughness`, `get_transect_roughness`,
-`add_transect_station`, `get_station`, `station_count`,
-`clear_stations`, `get_bank_stations` / `set_bank_stations`,
-`get_encroachment_stations` / `set_encroachment_stations`,
-`get_modifiers` / `set_modifiers`,
-`get_comments` / `set_comments`); streets
-(`street_count`, `add_street`, `set_street_params`,
-`get_street_params`); inlets
-(`inlet_count`, `add_inlet`, `set_inlet_params`); LIDs
-(`lid_count`, `add_lid`, `get_lid_surface` / `set_lid_surface`,
-`get_lid_soil` / `set_lid_soil`, `get_lid_storage` / `set_lid_storage`,
-`get_lid_drain` / `set_lid_drain`, `get_lid_pavement` / `set_lid_pavement`,
-`get_lid_drainmat` / `set_lid_drainmat`, `add_lid_usage`,
-`lid_usage_count`, `lid_usage_get`, `lid_usage_remove`).
-
-All six LID layers now round-trip: every `set_lid_*` tool has a matching
-`get_lid_*` returning the same parameter keys, so a configuration written
-through MCP can be read back and compared. The layer tools accept either a
-string LID ID or an integer index for `lid_index`.
-
-The LID-usage read/remove tools let the `[LID_USAGE]` block round-trip:
-`lid_usage_count` reports the number of placement rows, `lid_usage_get`
-returns one row by global index, and `lid_usage_remove` deletes one.
-
-----
-
-## Hot-start (`hotstart_*`)
-
-Hot-start file save / load, session cloning, and the engine-side
-scheduled-save registry (`[SAVE HOTSTART]`).
-
-Tools: `save_hotstart`, `load_hotstart`, `clone_session`,
-`saves_count`, `saves_get`, `saves_add`, `saves_set`, `saves_remove`,
-`saves_clear`.
-
-----
-
-## Analysis (`analysis_*`)
-
-Post-run analytics built on the binary `.out` file plus engine
-statistics.
-
-Tools: high-level (`get_statistics`, `get_mass_balance`,
-`get_time_series`, `get_flooding_summary`, `get_capacity_summary`,
-`get_pump_summary`, `get_report_snapshot`, `get_quality_losses`,
-`compare_scenarios`,
-`export_results`); output-reader breadth (`output_metadata`,
-`output_period_count`, `output_pollutant_count`,
-`output_period_time`, `output_node_attribute`, `output_link_attribute`,
-`output_subcatch_attribute`, `output_system_result`,
-`output_node_results`, `output_link_results`,
-`output_subcatch_results`).
-
-Worked example — peak flooded volume per node:
-
-```python
-analysis_get_flooding_summary(session_id="run1")
-```
-
-----
-
-## Spatial (`spatial_*`)
-
-Coordinates, polylines, polygons, and the project-wide CRS.
-
-Tools: per-element (`get_coordinates`, `set_coordinates`,
-`get_vertices`, `set_vertices`, `get_polygon`, `set_polygon`,
-`set_gage_coord`, `get_quality`, `set_treatment`, `add_lid`);
-project-wide (`get_all_coordinates`, `set_node_coords_bulk`,
-`get_crs`, `set_crs`, `get_all_vertices`,
-`get_all_polygons`, `get_model_geometry`).
-
-----
-
-## GeoPackage (`geopackage_*`)
-
-GeoPackage I/O — bind a `.gpkg` "data warehouse" for both simulated
-and observed time series.
-
-Tools: `is_registered`, `register`, `open_geopackage`,
-`list_simulations`, `get_result_timeseries`, `get_result_summary`,
-`import_observed_data`, `write_observed_value`,
-`compare_sim_vs_observed`, `query_int`, `query_double`,
-`topology_edge_count`, `last_error`, `close_geopackage`.
-
-----
-
-## 2D Surface (`twod_*`)
-
-The 2D overland-flow surface — available when the model carries
-`[2D_*]` sections (or an external mesh file). All tools require the
-new `openswmm` engine backend; `get_mesh_summary` reports
-`active: false` on 1D-only models and every other tool fails fast with
-a clear error. Bulk per-triangle results return summary statistics
-(count / min / max / mean) plus an optional `offset` / `limit` window,
-so responses stay compact on large meshes.
-
-Tools:
-
-* Mesh — `get_mesh_summary` (counts + couplings), `get_mesh_geometry`
-  (windowed triangle geometry: vertices, area, centroid, Manning's n,
-  neighbours), `get_edge_geometry_bulk` (time-invariant per-edge
-  geometry for the whole mesh), `set_vertex_z` (terrain edits),
-  `set_triangle_mannings` (per-triangle roughness edits),
-  `get_triangle_tag` / `set_triangle_tag` and
-  `get_vertex_tag` / `set_vertex_tag` (`[2D_TRIANGLES]` / `[2D_VERTICES]`
-  TAG columns), `get_coupling_map` and `set_vertex_coupled_node` (which
-  vertices / triangles exchange flow with which 1D nodes; the setter
-  couples a vertex to a 1D node by id, `""` clears it).
-* State — `get_state` (one triangle: depth, head, rainfall, net
-  source, coupling flux), `get_vertex_head` (reconstructed
-  water-surface head at one vertex), `get_state_bulk` (`depth` /
-  `head` / `vertex_head` / `vertex_render_depth` / `coupling_flux` /
-  `edge_flux` summaries; `vertex_render_depth` is the signed
-  `eta_v - z_v` field for water-surface rendering),
-  `get_totals` (max depth, ponded volume, exchange flow,
-  internal-stepper diagnostics).
-* Results — `get_stats` (per-triangle max depth / velocity /
-  continuity-residual hot spots, ranked top-N), `get_mass_balance`
-  (global m³ terms + continuity error).
-* Forcing — `force_rainfall` (uniform or per-triangle, replace / add,
-  optional persist), `force_evap`, `force_coupling_flux`, `force_clear`.
-* Solver — `get_solver_params` / `set_solver_params` (dry depth; the
-  explicit-marcher `[2D_OPTIONS]` keys such as `THETA`, `CFL_NUMBER`
-  and `LTS_TIERS` are read / written with `model_get_option_ext` /
-  `model_set_option_ext`).
-* Boundaries — `get_edge_bc` / `set_edge_bc` (WALL, NORMAL_FLOW,
-  SPECIFIED_STAGE, SPECIFIED_FLOW, RATING_CURVE; constants,
-  timeseries, or rating-curve drivers).
-* Conveyance — `get_edge_conveyance` (single edge or whole-mesh scan
-  of restricted edges), `set_edge_conveyance` (0 = wall, 1 = open;
-  interior edges mirror to the neighbour), `reset_edge_conveyance`.
-
-----
-
-## See also
-
-* {doc}`/api/index` — full auto-generated signatures and docstrings
-  for every tool.
-* {doc}`/user-guide/resources` — `swmm://` resource URIs that
-  complement these tools.
-* {doc}`/user-guide/prompts` — guided-workflow prompts that compose
-  tools end-to-end.
-* {doc}`/user-guide/examples` — full transcripts illustrating common
-  tool sequences.
+Set `START_DATE` and `END_DATE`: the builder's defaults are not a runnable
+simulation window. `to_solver` is refused, because a built model runs only
+after it is written and opened.
+
+### Scenarios and patches of a project
+
+A model saved as a GeoPackage project keeps its history in the file. Make one with
+`save(session_id, "model.gpkg")` and open it with `open_model`; `scenario` then works on
+that session. The [scenario-management skill](resources.md) walks through it.
+
+| Action | Arguments | What it does |
+|---|---|---|
+| `status` | | The current scenario, its base revision and how the saved model differs from it; `changed_objects` lists each object that differs, edits made in QGIS or a script included |
+| `log` | `ref` | A revision and its ancestors, newest first, with message, author and runs |
+| `refs` | | Scenarios and milestones |
+| `compare` | `ref`, `to_ref` | Field-by-field differences; by default from the last commit to the saved model |
+| `patch_text` | `ref`, `to_ref`, `kinds`, `ids` | The same differences as patch text |
+| `run_revision` | `ref` (a run) | The revision a run was made from |
+| `journal_draft` | | A commit message drafted from the edit journal |
+| `journal` | `ref` | The journal's entries one by one: a revision's, or without `ref` the uncommitted ones |
+| `attachments` | `ref`, `name` | Text kept with a revision, such as a map view; `name` picks one kind |
+| `merge_check` | `ref` | What `merge(ref)` would do, writing nothing: its conflicts with the `seq` the merge would give them |
+| `prune_check` | `runs_older_than_days` | What `prune` would free, writing nothing (`prune`: `snapshots`, `revisions`, `model_rows`, `runs`, sizes) |
+| `commit` | `message` | Record the model as a revision; `changed` is false when there was nothing to record |
+| `create` | `name`, `ref`, `message` | Start a scenario |
+| `switch` | `ref`, `on_dirty` | Make a revision the model; `refuse` (the default) or `discard` uncommitted edits |
+| `revert` | `ref`, `message` | Add a revision that takes another one's changes back out |
+| `tag` | `name`, `ref`, `message` | Name a milestone |
+| `journal_append`, `journal_undo`, `journal_redo` | `message`, `kinds`, `ids` | Note an edit for the next commit message |
+| `enable`, `adopt` | | Start history in an older project; give its runs revisions |
+| `patch_create` | `path`, `ref`, `to_ref`, `kinds`, `ids` | Write a `.swmmpatch` file |
+| `check_patch` | `path`, `mode`, `reverse`, `resolutions`, `match_tolerance`, `write_map` | Report what applying it would do |
+| `apply_patch` | the same, and `message` | Apply it, and commit it when `message` is given |
+| `patch_create_series` | `path` (a folder), `ref`, `to_ref`, `kinds`, `ids` | Write one `.swmmpatch` file per revision after `ref` |
+| `check_patch_series` | `path` (the folder), `mode`, `reverse`, `resolutions`, `match_tolerance` | Report what applying the series would do, patch by patch |
+| `apply_patch_series` | the same | Apply it as one revision per patch, all or nothing |
+| `merge` | `ref` | Combine another revision into the model, three ways; without `ref`, the merge in progress |
+| `resolve` | `resolutions` | Answer conflicts of the merge; the last answer writes the combined model |
+| `update_from` | `ref`, `targets`, `method`, `revisions`, `include_children`, `dry_run`, `message`, `resolutions` | Carry a scenario's new revisions into the scenarios built on it |
+| `update_undo` | `ref` (a batch) | Put the scenarios of an update or a follow back where it found them |
+| `attach` | `name`, `content`, `ref` | Keep text with a revision under a kind, replacing what it had |
+| `set_follow` | `name`, `ref` | Make scenario `name` follow scenario `ref` (usually `Baseline`); no `ref` stops it |
+| `prune` | `runs_older_than_days` | Free the stored models no head, milestone, base, fork point, applied patch, latest update or attachment needs; with `runs_older_than_days`, delete runs that old whose revision is not a head or milestone |
+
+- `ref` names a scenario, a milestone, a revision (its id or first four or more characters)
+  or a run.
+- The session's edits are in memory. Every action from `commit` down first saves them to
+  the project; the others leave the file as it is and return `"unsaved_edits": true`.
+- `switch`, `revert`, `apply_patch`, `apply_patch_series`, `merge`, `resolve`, `update_from`
+  and `update_undo` can give the session another model; it is then reopened and its results are gone. They
+  are refused while a simulation is running, but for a `dry_run` and a `merge` without `ref`.
+- **Merging.** `merge(ref)` takes every change only one side made since the common
+  ancestor and returns the rest as `conflicts`, each with a `seq`. Answer them with
+  `resolve` and `{"<seq>": "ours"}`, `"theirs"` or `["value", x]`. Once none is open the
+  combined model is the working copy, and `commit` records it as a merge. To give a merge
+  up, `switch` to the current scenario with `on_dirty="discard"`.
+- **Patch series.** `patch_create_series` follows the first parents from `to_ref` (default:
+  the last commit) back to `ref` and writes `0001-<message>.swmmpatch`, `0002-…` into the
+  folder, each with its revision's message as its title and its author; a revision with
+  nothing left after `kinds` and `ids` is listed as `skipped`. The files are ordinary
+  patches, ordered by where each starts, not by name. `apply_patch_series` checks every
+  patch and loads each result before it writes anything, then commits one revision per
+  patch; its `changes` are numbered as one list, and `resolutions` use those numbers. A
+  patch the project's history already applied on this line is `already`, so applying a
+  series twice writes nothing the second time. The log names each patch's own author as
+  `patch_author`.
+- **Matching by location.** A patch names objects by the IDs of the project it was made in.
+  With `match_tolerance` above 0, a node or link this project names otherwise is found where
+  it lies, within that distance in the project's coordinate units: a node by the one node
+  that near, a link by the one link joining its end nodes. Two candidates, or a node the
+  patch adds that near an existing one, are a conflict that lists them, never a guess. Each
+  change gives `matched_by` (`id`, `map` or `location`) and `match_distance`. `write_map`
+  writes the matches to a CSV file to review. Patches written before the engine could match
+  apply by ID as before.
+- **Updating scenarios.** `update_from` gives each scenario built on `ref` (default
+  `Baseline`) one new revision holding the source's changes and its own, by `method`
+  `"rebase"` (the default) or `"merge"`. `targets` names the scenarios, `revisions` only
+  some of the source's, and `include_children` also updates what is built on them. Run it
+  with `dry_run` first: each scenario's `changes` carry an `index`, and a conflict is
+  answered with `{"<scenario>:<index>": "scenario"}`, `"source"` or `["value", x]`. The
+  result's `batch` is what `update_undo` takes back.
+- **Following Baseline.** After `set_follow(name="Alt A", ref="Baseline")`, each new head of
+  Baseline, by `commit`, `revert`, `apply_patch`, `apply_patch_series` or `update_from`,
+  rebases Alt A onto it in the same call, as `update_from` would. That action's result then
+  has `follow`: its `batch` (`follow:<n>`, which `update_undo` takes back) and each
+  follower's `outcome`. A follower with a conflict, or the open one with unsaved changes, is
+  left where it was and listed. A follower that moved takes its own followers along.
+  `refs` gives each scenario's `follows`.
+- **Pruning.** A pruned revision keeps its place, message and stored changes in the `log`;
+  `switch`, `revert`, `compare` against anything but its parent, `patch_create`, `merge` and
+  `update_from` that need its model fail with `pruned`. `prune` never deletes a run unless
+  `runs_older_than_days` is given (0: any age), and never one on a head or a milestone or one
+  a kept run started from. Compacting the file is left to `openswmm scenario prune --yes
+  --compact` and SWMMVis.
+- When another program saved the project after the session read it, saving is refused with
+  `STALE_OBJECT` rather than undoing that program's change.
+- A commit's author is the server's operating-system user, with the journal as its agent
+  session. The caller cannot set it.
+
+### Opening part of a model
+
+`open_model(path, mode="metadata")` skips output files and plugins, and `mode="period"` the
+2D mesh as well, for a quick look at a large `.inp`. Such a session answers questions;
+`run`, `set`, `edit`, `save`, `call` on the model, and `session` `reset` and `clone` are
+refused until the model is opened in full.
+
+### Changing flow units
+
+`edit(session_id, "change_units", type="CMS")` restates every value in the new units, so it
+is still the same model. `convert=false` keeps the numbers and only relabels them, for a
+model that was entered in the wrong units; it needs a model opened from an `.inp`.
+`dry_run=true` reports the counts and the items left for review without changing anything.
+
+### When part of a request is refused
+
+- `edit` `delete` deletes what it can. An object still in use is returned with `refused` and
+  its `users`, such as `{"kind": "node", "id": "ST1", "field": "storage_curve"}`.
+- `edit` `add` keeps the new object when one property is refused, and lists it in `errors`.
+- `set` reports each change on its own.
+
+### A model's structure changes
+
+Adding, deleting or converting elements changes the engine's arrays. The next
+`run` therefore writes the edited model to `<name>_edited.inp` in the session
+folder and reopens it before initializing, so derived data is rebuilt.
+
+## Gym tools (`OPENSWMM_MCP_TOOLSETS=core,gym`)
+
+| Tool | Actions |
+|---|---|
+| `gym_describe(topic)` | Capabilities, observation features, reward terms, design factories, runtime actuators; `benchmark[:<id>]`. |
+| `gym_config(action, name, spec)` | `create`, `get`, `list`, `validate`, `delete` named environment specs. |
+| `gym_env(action, env_id, ...)` | `open`, `reset`, `step`, `close`, `list`, `run_episode`. |
+| `gym_job(action, job_id, ...)` | `start` (NSGA-II and other optimizers), `status`, `results`, `cancel`, `list`, `decode_policy`, `evaluate` (score one design now). |
+| `gym_score(action, ...)` | `pareto`, `score` (hypervolume, IGD, epsilon, R2, spread), `compare`, `apply_design`, `behavioural` (a calibration's accepted evaluations), `bands` (quantiles of their simulated series). |
+
+Environment specs can observe any numeric engine field through
+`observations.fields` (`{"link.stats.max_flow": ["C1"]}`) and actuate any
+writable one through the `field_setpoint` runtime factory.
+
+## Platform tools (`OPENSWMM_MCP_TOOLSETS=core,platform`)
+
+Seven tools submit runs to [hydrocouple.platform](https://github.com/HydroCouple/hydrocouple.platform)
+and read their results, `platform_study` optimizes there, and `platform_finding` records and
+verifies an answer drawn from them. A platform run executes in the compute target's runner, not in the
+server process; platform ids are never local session ids. The toolset needs the `platform`
+extra and three settings: `OPENSWMM_MCP_PLATFORM_URL`, `OPENSWMM_MCP_PLATFORM_TOKEN` and,
+optionally, `OPENSWMM_MCP_PLATFORM_PROJECT_ID`. The token is an agent session credential
+(`hcps_...`) that a person creates for the server; the server refuses a person's own
+sign-in token. The platform checks every submission against that session's budget.
+
+| Tool | What it does |
+|---|---|
+| `platform_targets()` | The person the session acts for, each organization's compute targets, and the approved workflows with their parameter schemas. Read-only. |
+| `platform_session(action, project_id, name)` | `list` or `create` persistent platform sessions in a project. |
+| `platform_model(action, path, target_id, revision_id, study_id, evaluation)` | `upload` packages a local `.inp` with the files it references and registers it as an immutable revision; `get` returns a revision; `derive` writes a study evaluation's design onto the study's base model at `path` (checked against the base revision's files) through the study's own design factories and uploads it as a revision whose manifest names the base revision, the study, the evaluation and the design. |
+| `platform_estimate(revision_id, target_id, workflow, parameters)` | Validate a would-be run: findings, job class, cost band and whether approval would be required. Read-only. |
+| `platform_run(revision_id, target_id, workflow, parameters, idempotency_key)` | Submit a run. Returns `ACCEPTED`, or `PENDING_APPROVAL` when the request is outside the session's budget; a person approves it. |
+| `platform_job(action, job_id, project_id, state)` | `status` (state, progress, attempts, failure), `list`, or `cancel`. |
+| `platform_results(run_id, table)` | Provenance first, then continuity quality, the artifact list, and the run summary: its tables with row counts, or one table's columns (engine catalog path and unit) and rows. Only `summary.json` is fetched, and it is checked against its published sha256. Read-only. |
+| `platform_study(action, study_id, ...)` | An optimization over a registered revision: `estimate`, `create`, `submit` (candidates you propose), `optimize` (run an algorithm against it), `status`, `results`, `close`, `cancel`. Outside the session's budget a study waits for a person's approval. |
+| `platform_finding(statement, claims, ...)` | Record an answer and check every number it cites. |
+
+`platform_finding(statement, claims, question, assumptions)` records an answer and checks
+every number it cites. Each claim is `{"quoted", "unit", "run_id", "locator"}`: the number as
+the statement writes it, the unit the run summary gives, the run, and `table/element id/column`
+in the summary (for example `node_flooding/J10/total_flood_volume`). The tool fetches each
+cited run's revision manifest, attempt manifest and summary by checksum, loads them with this
+session's journal into water-ontology rows under `<working_dir>/platform/findings/`, and adds
+the finding there. It returns `verifier_passed` and what was found for each claim; a changed
+number fails and names the value the summary holds. It needs the `ontology` extra
+(water-ontology).
+
+A platform error keeps its code, its `retryable` flag and its `next_action` in the refusal.
+
+## The tool-call journal
+
+The server appends one JSON line per tool call to `<working_dir>/journal/<journal id>.jsonl`,
+one file per server process: the tool, the effect the call was allowed to have (`read`,
+`write`, `structural` or `file`; `call` takes the method's effect from the engine catalog,
+and a tool no rule places is `write`), whether the tool is declared read-only, the SHA-256 of
+its arguments and of its result as canonical JSON (never their content), its start and end
+times, whether it succeeded, and its tool call id. `platform_run` sends that id to the
+platform, which writes it into the run's provenance, so a run leads back to the call that
+submitted it. With the platform toolset each line also names the platform agent session and
+the person it acts for; the water ontology's `platform_to_rows --journal` loads the lines as
+`ToolCall` rows. With `OPENSWMM_MCP_LOCAL_MANIFESTS=true` (and the `platform` extra), a local
+`run` that starts from an opened model also writes platform-format revision and attempt
+manifests under `<session>/local/<run id>/`, which load the same way.
+
+## Ledger tools (`OPENSWMM_MCP_TOOLSETS=core,ledger`)
+
+| Tool | Actions |
+|---|---|
+| `tally(action, ...)` | `commit`, `facts`, `verify`, `prove`, `root`, `list`. Commits a finished run's facts to a salted hash tree, lists them for citation, verifies claims and narratives, and discloses single facts to a reviewer. See [the ledger guide](ledger.md). |
+| `sources(action, ...)` | `register`, `list`, `link`, `lineage`, `mentions`, `retire`. Registers the files a model was built from, links source features to model elements, and answers what produced an element or which documents mention it. Spatial links need the `ledger` extra. See [the ledger guide](ledger.md). |
+| `locate(session_id, ...)` | Returns the elements, source features, lineage, mentions and exclusions within a buffer of a model element or point, as true at `as_of` and known at `as_known`. Needs the `ledger` extra for buffer search. See [the ledger guide](ledger.md). |
+
+## `run_python` (opt-in)
+
+`OPENSWMM_MCP_ENABLE_PYTHON=true` registers `run_python(session_id, code)` on
+the stdio transport only. The code runs with the server's permissions, with
+`solver`, `engine`, `catalog` and `np` in scope. Do not enable it on a server
+that others can reach.
+
+## Migrating from v1
+
+v1 registered 663 tools. Each maps to one of the tools above:
+
+| v1 namespace | v2 |
+|---|---|
+| `lifecycle_*` | `open_model`, `run` (step, stride, until), `session`, `save(format="rpt")`; events and runoff-interface files via `call(target="events" \| "solver", ...)` |
+| `query_*` | `get`, `find`, `report(name="summary")` |
+| `nodes_*`, `links_*`, `subcatchments_*`, `pollutants_*`, `model_*` | `get` / `set` on the element fields; methods via `call(target="<kind>:<id>", ...)` or `call(target="options", ...)` |
+| `building_*` | `open_model()` without a path, then `edit(action="add")`, `set`, `save`; or author with `call(target="builder", ...)` (see below) |
+| `editing_*` | `edit`; inlet and virtual-junction operations via `call(target="editor", ...)` |
+| `forcing_*`, `controls_*`, `inflows_*`, `tables_*`, `climate_*`, `infrastructure_*`, `heat_*`, `reactions_*`, `water_age_*`, `initial_quality_*`, `process_components_*` | `call(target="<service>", ...)`; fields via `get`/`set` |
+| `twod_*`, `infil2d_*` | `get(kind="surface2d", ...)`, `call(target="surface2d" \| "surface2d.infiltration", ...)`, `report(name="2d")` |
+| `hotstart_*` | `save(format="hotstart")`, `session(action="clone")`, `call(target="hotstart", ...)` |
+| `analysis_*` | `report`, `timeseries`, `compare`, `export`; raw output via `call(target="output", ...)` |
+| `geopackage_*` | `save(format="gpkg")`, `open_model` on the `.gpkg`, `scenario`, `call(target="geopackage", ...)`, `compare` with an observed CSV |
+| `spatial_*` | `inspect(target="spatial", ...)` |
+| `xsect_*` | `inspect(target="xsect", method=..., args={"shape": ..., "geom1": ..., "units": "US", ...})` |
+| `datetime_*` | `inspect(target="datetime", ...)` |
+| `gym_*` (23 tools) | `gym_describe`, `gym_config`, `gym_env`, `gym_job`, `gym_score` |
+
+The SWMM 5 (legacy) backend is gone: every session uses the handle-based
+OpenSWMM 6 engine.
+
+
+## Catalog coverage and current limits
+
+The server needs a compiled engine build with `openswmm.engine.catalog`, not
+just a matching version string. Rebuild/reinstall the wheel after adding Cython
+extensions; copying Python files into an older install can produce missing
+extension errors. Restart the server after updating the package so its cached
+catalog and native modules refer to the same build.
+
+- **Discovery is not universal dispatch.** `describe` can list members that
+  `call` intentionally refuses. Solver creation, open/start/step/end/close,
+  destruction and iteration are owned by the session tools. Solver callbacks
+  and `write_staged` require Python callables and are refused through `call`.
+  Use `save` for normal serialization.
+- **Standalone targets need adapters.** The existing handlers cover `output`,
+  `surface_output`, `hotstart`, `geopackage`, `xsect`, `builder`, `trace`,
+  `heat_snapshot`, `particle_tracker` and `particle_trace`. `split_frame` and
+  `refinement_forest` live only in the Python process that builds them and are refused.
+  A test fails when the catalog gains another one.
+- **Lifecycle and configuration remain native contracts.** Author transport,
+  groundwater and surface-quality tables before starting the simulation.
+  Optional 2D services require a build and model that support them. A successful
+  metadata lookup does not establish availability.
+- **JSON is a boundary.** Returned arrays/records are serialized snapshots,
+  subject to size limits. Arbitrary Python callbacks, generators and ownership
+  transfers are not JSON APIs. A new signature needs a coercion/serialization
+  test, even when the generic dispatcher can locate it.
+- **Mutation is not transactional.** `set` reports each change independently;
+  earlier successful writes remain applied if later changes fail. Structural
+  edits trigger model serialization and reopening before the next run.
+
+For transport configuration use `describe("transport")`; for aquifer authoring
+use `describe("surface2d.groundwater")` and
+`describe("surface2d.groundwater.transport")`; surface quality is
+`describe("surface2d.quality")`. Use the returned signatures and units rather
+than translating Python keyword names or assuming all quantities use the
+project’s flow units.

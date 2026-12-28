@@ -3,12 +3,12 @@ name: Documentation
 on:
   push:
     branches: [main, dev]
-    tags: ["v*.*.*"]
     paths:
       - "docs/**"
       - "src/openswmm_mcp/**"
       - "README.md"
       - "CHANGELOG.md"
+      - "pyproject.toml"
       - ".github/workflows/documentation.yml"
   pull_request:
     branches: [main, dev]
@@ -17,6 +17,7 @@ on:
       - "src/openswmm_mcp/**"
       - "README.md"
       - "CHANGELOG.md"
+      - "pyproject.toml"
       - ".github/workflows/documentation.yml"
   workflow_dispatch:
 
@@ -45,10 +46,11 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install docs + package extras
+      - name: Install documentation dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[docs]"
+          python -m pip install -r docs/requirements.txt
+          python -m pip install --no-deps -e .
 
       - name: Build Sphinx HTML (strict, fail on warning)
         # docs/CNAME pins the Pages custom domain and must ride along at the
@@ -77,8 +79,7 @@ jobs:
     if: |
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
       && (github.ref == 'refs/heads/main'
-          || github.ref == 'refs/heads/dev'
-          || startsWith(github.ref, 'refs/tags/v'))
+          || github.ref == 'refs/heads/dev')
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -101,7 +102,7 @@ jobs:
       - name: Upload Pages artefact
         uses: actions/upload-pages-artifact@v4
         with:
-          # The artefact download lands the Sphinx site directly in site/ —
+          # The artifact download lands the Sphinx site directly in site/ —
           # there is no site/openswmm.mcp/ subdirectory. The project's path
           # segment comes from the repository name under the org's custom
           # domain, not from the uploaded tree.

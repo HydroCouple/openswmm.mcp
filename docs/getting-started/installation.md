@@ -5,14 +5,34 @@
 The simplest way to install the OpenSWMM MCP Server is via pip:
 
 ```bash
-pip install "openswmm.mcp[engine]"
+pip install openswmm.mcp
 ```
 
-This installs the server and its required runtime dependencies (`fastmcp`,
-`pydantic`, `pydantic-settings`, `numpy`), plus the `openswmm` engine Python
-bindings via the `[engine]` extra — `openswmm` is optional at the packaging
-level (not every consumer needs the bindings installed locally), but nearly
-every real deployment wants it, so it's the extra you almost always want.
+This installs the server and all required runtime dependencies (`fastmcp`,
+`openswmm`, `pydantic`, `pydantic-settings`, `numpy`). The engine must be a
+build that ships `openswmm.engine.catalog`, which every catalog-driven tool
+reads.
+
+## Optional extras
+
+```bash
+pip install "openswmm.mcp[gym]"    # gym tools: openswmm.gymnasium with its spec extra
+pip install "openswmm.mcp[dev]"    # tests and linting
+pip install "openswmm.mcp[docs]"   # Sphinx documentation
+```
+
+The gym tools require `openswmm.gymnasium >= 0.1.0.dev0`; the PyPI `0.0.0`
+placeholder does not include the spec API. Until a compatible release is
+published, use a companion checkout that includes `openswmm_gymnasium.spec`
+and install it before the gym extra:
+
+```bash
+pip install -e "../openswmm.gymnasium[spec]"
+pip install 'openswmm.mcp[gym]'
+```
+
+The gym tools are registered only with `OPENSWMM_MCP_TOOLSETS=core,gym`; see
+{doc}`configuration`, which also covers Claude Desktop.
 
 ## From Source
 
@@ -81,9 +101,8 @@ Alternatively, if you installed with `uv` and want to use the `uvx` runner:
 ## Requirements
 
 - **Python**: 3.10 or later
-- **OpenSWMM Engine**: `openswmm>=6.0.0a1` (the compiled C engine bindings
-  must be available for simulation features; the server can start without them
-  but tools that call the engine will fail)
+- **OpenSWMM Engine**: `openswmm>=6.0.0a4.dev5` (required compiled engine
+  bindings, including `openswmm.engine.catalog` and GeoPackage support).
 
 ## Verifying the Installation
 

@@ -8,9 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+from openswmm_gymnasium.spec.config import EnvConfig
 from pydantic import BaseModel
-
-from openswmm_mcp.gym_support.config import EnvConfig
 
 JobState = Literal["pending", "running", "done", "failed", "cancelled"]
 
@@ -88,7 +87,7 @@ class Job:
         """
 
 class JobManager:
-    """Background thread pool plus job records (plan §7.3: 2 workers).
+    """Background thread pool plus job records (2 workers).
 
     @ivar max_workers: Concurrent job cap.
     """

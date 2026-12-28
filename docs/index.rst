@@ -6,11 +6,12 @@ the `Model Context Protocol <https://modelcontextprotocol.io/>`_ (MCP),
 allowing large-language models and AI assistants to open, run, query, and
 modify EPA-SWMM hydraulic and hydrologic models.
 
-Built on `FastMCP 3.x <https://github.com/jlowin/fastmcp>`_, the server
-provides 358 tools organised into 20 domain namespaces — including a
-2D overland-flow surface namespace (``twod_*``) — nine ``swmm://``
-resources for structured data access, and seven guided-workflow
-prompts for common stormwater modelling tasks.
+Built on `FastMCP 3.x <https://gofastmcp.com/>`_, the server provides 16 core
+tools (plus optional gym, platform and ledger tools) for catalog-driven engine
+access, with explicit lifecycle and JSON-argument boundaries, ``swmm://``
+resources for the catalog and sessions, 10 guided-workflow prompts and 6 bundled
+skills.
+Tool-definition size is covered by the server budget tests.
 
 .. toctree::
    :maxdepth: 2
@@ -26,6 +27,7 @@ prompts for common stormwater modelling tasks.
 
    user-guide/tools
    user-guide/optimization
+   user-guide/ledger
    user-guide/resources
    user-guide/prompts
    user-guide/examples

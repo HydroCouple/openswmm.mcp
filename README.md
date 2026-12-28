@@ -6,13 +6,13 @@
 
 ![PyPI](https://img.shields.io/pypi/v/openswmm-mcp)
 ![Python](https://img.shields.io/pypi/pyversions/openswmm-mcp)
-![CI](https://github.com/HydroCouple/openswmm.mcp/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/HydroCouple/openswmm.mcp/actions/workflows/unit_testing.yml/badge.svg)
 ![Docs](https://github.com/HydroCouple/openswmm.mcp/actions/workflows/docs.yml/badge.svg)
 ![License](https://img.shields.io/pypi/l/openswmm-mcp)
 
 ## Overview
 
-**openswmm-mcp** is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server that wraps the [OpenSWMM](https://github.com/HydroCouple/OpenSWMMCore) stormwater engine (v6.0), built with [FastMCP 3.x](https://gofastmcp.com/). It enables LLM clients -- such as Claude, ChatGPT, or any MCP-compatible agent -- to interact with the full SWMM simulation lifecycle through natural language:
+**openswmm-mcp** is a [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server that wraps the [OpenSWMM](https://github.com/HydroCouple/openswmm.engine) stormwater engine (v6.0), built with [FastMCP 3.x](https://gofastmcp.com/). It enables LLM clients -- such as Claude, ChatGPT, or any MCP-compatible agent -- to interact with the full SWMM simulation lifecycle through natural language:
 
 - **Build** SWMM models programmatically from scratch
 - **Run** simulations with progress reporting
@@ -24,59 +24,70 @@
 
 ## Features
 
-The server exposes **358 tools** organized across 20 namespaced sub-servers, along with **9 URI-based resources**, **7 prompt templates**, and full authentication support.
+The server exposes **16 core tools**. Operators can enable the gym (5 tools), platform (9 tools) and ledger (3 tools) independently, plus `run_python` over stdio.
 
-### Tool Namespaces
+Six generic tools (`describe`, `find`, `get`, `set`, `inspect`, `call`) reach every
+property and method of the engine through its machine-readable catalog
+(`openswmm.engine.catalog`). New engine capabilities reach the server without
+new tool code.
 
-- **lifecycle\_\***: Open models, run or step simulations, inspect session state, manage event windows and runoff-interface files, manage multiple concurrent sessions
-- **query\_\***: Read properties and runtime state for nodes, links, subcatchments, and gages; search elements by regex pattern
-- **model\_\***: Project-level metadata — title, options, CRS, unit system, scalar user flags plus user-flag schema / per-object values, plugins, file-section paths and typed external-file path slots
-- **building\_\***: Construct models from scratch — add nodes, links, subcatchments, gages, time series, curves; pop (undo) the last added element; set options; validate and write `.inp` files
-- **editing\_\***: Delete model objects with cascade analysis, preview impacts non-destructively, and convert nodes or links to different types in place
-- **nodes\_\*** / **links\_\*** / **subcatchments\_\***: Fine-grained per-element accessors — bulk state arrays, configuration setters, per-element statistics
-- **inflows\_\***: External / dry-weather / RDII inflows, unit hydrographs, exponential IA decay
-- **controls\_\***: SWMM control rules — add, list, clear, set link setting / status
-- **forcing\_\***: Apply runtime forcing overrides (rainfall, inflows, PET, boundary conditions), read back the climate evaporation rate, set link controls, add control rules
-- **pollutants\_\*** / **quality\_\***: Pollutant properties, buildup / washoff / treatment kinetics, landuse and street sweeping
-- **tables\_\***: Time series, curves, and patterns with lookup helpers
-- **infrastructure\_\***: Transects, streets, inlets, LID controls and usage
-- **hotstart\_\***: Save and load simulation state checkpoints; seed state; clone sessions for scenario branching
-- **analysis\_\***: Retrieve post-simulation statistics, mass balance, time series, flooding summaries, capacity summaries, scenario comparison, and CSV/JSON export
-- **spatial\_\***: Query and set element coordinates, retrieve water-quality concentrations, assign treatment expressions, add LID controls
-- **geopackage\_\***: GeoPackage I/O — simulations, result series, observed-data comparison
-- **twod\_\***: 2D overland-flow surface — mesh queries, per-triangle state, statistics and mass balance, runtime forcing, solver parameters, edge boundary conditions, edge conveyance
+- **Sessions and runs** -- `open_model`, `run`, `session`, `save`
+- **Catalog access** -- `describe`, `find`, `get`, `set`, `inspect` (methods that only
+  read), `call` (methods that change something), `edit`
+- **Scenarios** -- `scenario`: commits, named scenarios, comparisons, reverts and patches
+  of a model kept as a GeoPackage project (`.gpkg`)
+- **Results** -- `timeseries`, `report`, `compare`, `export`
+- **Gym** (`OPENSWMM_MCP_TOOLSETS=core,gym`) -- `gym_describe`, `gym_config`,
+  `gym_env`, `gym_job`, `gym_score`
+- **Platform** (`OPENSWMM_MCP_TOOLSETS=core,platform`) -- `platform_targets`,
+  `platform_session`, `platform_model`, `platform_estimate`, `platform_run`,
+  `platform_job`, `platform_results`, `platform_finding`, `platform_study`: submit runs and
+  optimization studies to hydrocouple.platform under an agent session's budget, read their
+  results provenance first, and record an answer whose every number is checked against the
+  run summary
+- **Ledger** (`OPENSWMM_MCP_TOOLSETS=core,ledger`) -- `tally` commits a finished run's
+  facts to a salted hash tree and checks narratives claim by claim; `sources` and `locate`
+  record and query the files a model was built from and what they say about each element
 
-See the [tools guide](docs/user-guide/tools.md) for the per-namespace tool inventory.
+> **Ledger limitation (SI models):** `tally` commits the system volume facts
+> (`total_flooding`, `total_outflow`) only after checking their unit against the
+> `.rpt` "Flow Routing Continuity" block. That check has been tested on US-unit
+> models only. It still needs an SI test model; until one is added, SI models may
+> have these two facts listed under `dropped` instead of committed.
+
+See the [tools guide](docs/user-guide/tools.md) for details and the v1-to-v2
+mapping.
 
 ### Additional Capabilities
 
-- **9 URI-based resources** (`swmm://sessions`, `swmm://session/{id}/nodes`, etc.) for structured data access
-- **7 prompt templates** for guided workflows (model analysis, flooding diagnosis, scenario comparison, design review, what-if setup, model construction, result explanation)
-- **Full OAuth/JWT authentication** for HTTP transport (built into `fastmcp` core, no extra install needed)
-- **Background task support** with progress reporting for long-running simulations
-- **Multi-session management** with configurable session limits
+- **Resources** for the engine catalog (`swmm://catalog`, `swmm://catalog/{target}`),
+  sessions and bundled skills
+- **Workflow prompts and bundled skills** for capacity assessment, calibration, operational optimization, scenario management, verified narratives and model provenance
+- **OAuth/JWT authentication** for HTTP transport via `fastmcp[auth]`
+- **Progress reporting** for long runs and **multi-session management**
 
 ## Installation
 
 ```bash
-pip install "openswmm-mcp[engine]"
+pip install openswmm-mcp
 ```
 
-`[engine]` pulls in the `openswmm` Python bindings needed to actually run a simulation
-— omit it only if you're integrating against a different backend. Authentication
-support (OAuth/JWT) and background-task support are both included by default via
-core `fastmcp` dependencies, no extra flags needed. To install with development and
-documentation extras:
+Authentication support is included by default through the `fastmcp[auth]` dependency. To install with development and documentation extras:
 
 ```bash
-pip install "openswmm-mcp[engine,dev,docs]"
+pip install "openswmm-mcp[dev,docs]"
 ```
+
+The gym tools need the `gym` extra (`pip install "openswmm-mcp[gym]"`) and
+`OPENSWMM_MCP_TOOLSETS=core,gym`.
+
+Spatial queries for the ledger (`locate` with a point or buffer, `sources` with `rule="nearest"`) need the `ledger` extra: `pip install 'openswmm.mcp[ledger]'`. Use it with `OPENSWMM_MCP_TOOLSETS=core,ledger`.
 
 ### Requirements
 
 - Python 3.10+
-- `openswmm >= 6.0.0a1` (the OpenSWMM engine Python bindings — via the `[engine]` extra)
-- `fastmcp >= 3.0`
+- `openswmm >= 6.0.0a4.dev5` (the OpenSWMM engine Python bindings), built with `openswmm.engine.catalog` and GeoPackage support
+- `fastmcp >= 3.2, < 4`
 - `pydantic >= 2.0`
 - `numpy >= 1.21`
 
@@ -100,6 +111,26 @@ Add the following to your MCP configuration (e.g. `~/.claude/settings.json` or `
 }
 ```
 
+### With Claude Desktop
+
+Add the server to `claude_desktop_config.json` (macOS:
+`~/Library/Application Support/Claude/`, Windows: `%APPDATA%\Claude\`),
+using the full path of the Python environment where the server is installed:
+
+```json
+{
+  "mcpServers": {
+    "openswmm": {
+      "command": "/path/to/venv/bin/python",
+      "args": ["-m", "openswmm_mcp"],
+      "env": {
+        "OPENSWMM_MCP_WORKING_DIR": "/path/to/models"
+      }
+    }
+  }
+}
+```
+
 ### With uv
 
 ```json
@@ -107,7 +138,7 @@ Add the following to your MCP configuration (e.g. `~/.claude/settings.json` or `
   "mcpServers": {
     "openswmm": {
       "command": "uv",
-      "args": ["run", "--with", "openswmm-mcp", "openswmm-mcp"]
+      "args": ["run", "--with", "openswmm.mcp", "openswmm.mcp"]
     }
   }
 }
@@ -118,144 +149,31 @@ Add the following to your MCP configuration (e.g. `~/.claude/settings.json` or `
 ```
 User:  Open the model at /data/site_drainage.inp and run the simulation.
 
-Claude: [calls lifecycle_open_model] Model opened -- 12 nodes, 11 links, 8 subcatchments, CFS units, DYNWAVE routing.
-        [calls lifecycle_run_simulation] Completed in 2.3 s, 1440 steps. Routing continuity error: -0.02%.
+Claude: [open_model] 12 nodes, 11 links, 7 subcatchments, CFS units, DYNWAVE routing.
+        [run] Finished: 3,164 steps, routing continuity error 0.02 %.
 
 User:  Which nodes flooded?
 
-Claude: [calls analysis_get_flooding_summary] 2 nodes flooded:
-        - J5: 1,247 cu ft total volume, peak overflow 3.8 CFS, flooded for 45 min
-        - J8: 312 cu ft total volume, peak overflow 1.1 CFS, flooded for 12 min
+Claude: [report(name="flooding")] 6 nodes flooded; J10 worst: 231,937 ft3 over 29 min.
 
-User:  What if we upsize the pipe from J4 to J5 to 24 inches?
+User:  What if we upsize C10, the conduit leaving J10, to 3 ft?
 
-Claude: [calls hotstart_clone_session] Cloned "default" to "whatif_upsize".
-        [calls building_set_option] Updated conduit C4 diameter to 2.0 ft.
-        [calls lifecycle_run_simulation] Completed. Routing error: -0.01%.
-        [calls analysis_compare_scenarios] Flooding at J5 reduced by 89%, J8 eliminated.
+Claude: [open_model(session_id="upsize")]
+        [set(kind="link", changes=[{"id": "C10", "field": "xsect", "value": ["CIRCULAR", 3.0, 0, 0, 0]}])]
+        [run] [compare(a="default", b="upsize", kind="node", variable="depth")]
+        Reports the change in peak depth and flood volume at each node.
 ```
-
-## Available Tools
-
-### lifecycle (Session and Simulation Management)
-
-| Tool | Description |
-|------|-------------|
-| `lifecycle_open_model` | Open a SWMM `.inp` file and initialize the engine |
-| `lifecycle_run_simulation` | Run the full simulation to completion with progress reporting |
-| `lifecycle_step_simulation` | Advance by one or more timesteps |
-| `lifecycle_get_simulation_time` | Return current simulation timing information |
-| `lifecycle_get_simulation_state` | Return session and solver state metadata |
-| `lifecycle_close_model` | Close and clean up a simulation session |
-| `lifecycle_list_sessions` | List all active simulation sessions |
-
-### query (Model Inspection)
-
-| Tool | Description |
-|------|-------------|
-| `query_get_node_info` | Properties and runtime state for one or all nodes |
-| `query_get_link_info` | Properties and runtime state for one or all links |
-| `query_get_subcatchment_info` | Properties and runtime state for one or all subcatchments |
-| `query_get_gage_info` | Properties and state for one or all rain gages |
-| `query_get_system_summary` | Full system summary including counts, options, and timing |
-| `query_find_elements` | Search elements by regex pattern and/or type |
-
-### forcing (Runtime Overrides)
-
-| Tool | Description |
-|------|-------------|
-| `forcing_set_forcing` | Apply a runtime forcing override to any element variable |
-| `forcing_set_persistent_forcing` | Apply an override that persists across timesteps |
-| `forcing_clear_forcing` | Clear forcing overrides (single element or all) |
-| `forcing_get_climate_evap_rate` | Read back the climate-derived PET rate for caller-side composition |
-| `forcing_set_link_control` | Override a link's control setting (pump speed, orifice opening) |
-| `forcing_add_control_rule` | Add a new control rule in SWMM rule syntax |
-| `forcing_set_rainfall_override` | Convenience shortcut for persistent rainfall override on a gage |
-
-### analysis (Post-Simulation Analysis)
-
-| Tool | Description |
-|------|-------------|
-| `analysis_get_statistics` | Peak/max values and duration statistics for a single element |
-| `analysis_get_mass_balance` | Continuity errors and volumetric totals (runoff, routing, quality) |
-| `analysis_get_time_series` | Time-series output from the binary `.out` file with downsampling |
-| `analysis_get_flooding_summary` | Flooding across all nodes, sorted by volume |
-| `analysis_get_capacity_summary` | Hydraulic capacity utilization across all links |
-| `analysis_compare_scenarios` | Compare time-series output between two sessions |
-| `analysis_export_results` | Export node and link results to CSV or JSON |
-
-### building (Programmatic Model Construction)
-
-| Tool | Description |
-|------|-------------|
-| `building_create_model` | Create an empty model and start a building session |
-| `building_add_node` | Add a junction, outfall, storage, or divider node |
-| `building_pop_last_node` | Remove the most recently added node (undo) |
-| `building_add_link` | Add a conduit, pump, orifice, weir, or outlet |
-| `building_pop_last_link` | Remove the most recently added link (undo) |
-| `building_add_subcatchment` | Add a subcatchment with hydrological parameters |
-| `building_add_gage` | Add a rain gage |
-| `building_set_option` | Set a simulation option (flow units, routing model, etc.) |
-| `building_add_timeseries` | Add a time series (e.g. rainfall hyetograph) |
-| `building_add_curve` | Add a curve (storage, pump, rating, diversion, etc.) |
-| `building_validate_model` | Run built-in validation checks |
-| `building_write_model` | Finalize and write the model to an `.inp` file |
-
-### editing (Object Deletion and Type Conversion)
-
-| Tool | Description |
-|------|-------------|
-| `editing_analyze_impact` | Preview what would be deleted or nullified without making any changes |
-| `editing_delete_object` | Delete a model object and cascade-delete or nullify all references |
-| `editing_convert_node` | Convert a node to a different type in place, preserving common properties |
-| `editing_convert_link` | Convert a link to a different type in place, preserving endpoints and offsets |
-
-### hotstart (State Management)
-
-| Tool | Description |
-|------|-------------|
-| `hotstart_save_hotstart` | Save current simulation state to a hot-start file |
-| `hotstart_load_hotstart` | Load a hot-start file into a session |
-| `hotstart_clone_session` | Clone a session by saving and re-applying hot-start state |
-
-### spatial (Coordinates, Quality, and LID)
-
-| Tool | Description |
-|------|-------------|
-| `spatial_get_coordinates` | Retrieve spatial coordinates for a model element |
-| `spatial_set_coordinates` | Set spatial coordinates for a model element |
-| `spatial_get_quality` | Retrieve water-quality concentrations |
-| `spatial_set_treatment` | Assign a treatment expression to a node |
-| `spatial_add_lid` | Add a Low Impact Development control to a subcatchment |
-
-### twod (2D Overland-Flow Surface)
-
-| Tool | Description |
-|------|-------------|
-| `twod_get_mesh_summary` | Mesh activity flag, vertex/triangle counts, boundary edges, 1D couplings |
-| `twod_get_mesh_geometry` | Windowed triangle geometry: vertices, area, centroid, Manning's n, neighbours |
-| `twod_get_state` / `twod_get_state_bulk` | Per-triangle depth/head/rainfall/coupling state, single or summarised |
-| `twod_get_stats` | Per-triangle max depth/velocity/continuity-residual hot spots |
-| `twod_get_mass_balance` | Global 2D mass-balance terms and continuity error |
-| `twod_force_rainfall` / `twod_force_coupling_flux` / `twod_force_clear` | Runtime 2D forcing overrides |
-| `twod_get_edge_bc` / `twod_set_edge_bc` | Edge boundary conditions (wall, normal flow, stage, flow, rating curve) |
-| `twod_get_edge_conveyance` / `twod_set_edge_conveyance` / `twod_reset_edge_conveyance` | Per-edge conveyance factors (berms / barriers) |
-
-The full twod inventory (28 tools, including `twod_get_coupling_map`, `twod_get_totals`, `twod_set_vertex_z`, and `twod_get_solver_params` / `twod_set_solver_params`) is in the [tools guide](docs/user-guide/tools.md).
 
 ## Available Resources
 
-| URI Pattern | Description |
-|-------------|-------------|
-| `swmm://sessions` | JSON array of all active sessions |
-| `swmm://session/{id}/summary` | Model summary (counts, flow units, routing, time range) |
-| `swmm://session/{id}/nodes` | All node IDs with types |
-| `swmm://session/{id}/nodes/{node_id}` | Full properties and state for a single node |
-| `swmm://session/{id}/links` | All link IDs with types |
-| `swmm://session/{id}/links/{link_id}` | Full properties and state for a single link |
-| `swmm://session/{id}/subcatchments` | All subcatchment IDs |
-| `swmm://session/{id}/mass_balance` | Continuity errors and volumetric totals |
-| `swmm://session/{id}/options` | Simulation options (flow units, routing method, time-step) |
+| URI | Contents |
+|-----|----------|
+| `swmm://catalog` | Every engine target with its class and description |
+| `swmm://catalog/{target}` | Fields and methods of one target |
+| `swmm://sessions` | Open sessions |
+| `swmm://session/{id}/summary` | Counts, options, time window and files of one session |
+| `swmm://skills`, `swmm://skills/{name}` | Bundled skills, and skills installed from the HydroCouple Registry (named `{id}/{name}`) |
+| `swmm://ontology/context` | The water ontology's agent context |
 
 ## Available Prompts
 
@@ -266,8 +184,11 @@ The full twod inventory (28 tools, including `twod_get_coupling_map`, `twod_get_
 | `compare_scenarios` | Side-by-side comparison of two simulation sessions | `session_a`, `session_b` |
 | `design_review` | Check model against design standards | `session_id`, `standard` (optional) |
 | `what_if` | Set up and evaluate a what-if scenario | `session_id`, `description` |
+| `manage_scenarios` | Record a change to a `.gpkg` project as a scenario | `project_path`, `description` (optional) |
 | `build_simple_model` | Guided construction of a model from a text description | `description` |
 | `explain_results` | Plain-language result explanation for stakeholders | `session_id` |
+| `verified_narrative` | Results narrative whose every number is checked (ledger toolset) | `session_id` |
+| `use_skill` | Load a bundled or installed skill's instructions | `skill_name` |
 
 ## Configuration
 
@@ -280,6 +201,12 @@ All settings are controlled via environment variables with the `OPENSWMM_MCP_` p
 | `OPENSWMM_MCP_TRANSPORT` | `"stdio"` | Transport protocol: `stdio`, `http`, or `sse` |
 | `OPENSWMM_MCP_HTTP_PORT` | `8080` | Port for HTTP/SSE transport |
 | `OPENSWMM_MCP_LOG_LEVEL` | `"INFO"` | Logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
+| `OPENSWMM_MCP_TOOLSETS` | `"core"` | Tool sets to register, comma-separated: `core`, `gym`, `platform`, `ledger` |
+| `OPENSWMM_MCP_PLATFORM_URL` | `None` | The hydrocouple.platform control plane (platform toolset) |
+| `OPENSWMM_MCP_PLATFORM_TOKEN` | `None` | An agent session credential (`hcps_...`) for the platform toolset |
+| `OPENSWMM_MCP_PLATFORM_PROJECT_ID` | `None` | The platform project used when a tool call names none |
+| `OPENSWMM_MCP_LOCAL_MANIFESTS` | `false` | Write platform-format manifests for each local run (needs the `platform` extra) |
+| `OPENSWMM_MCP_ENABLE_PYTHON` | `false` | Register `run_python` (stdio transport only; runs code with the server's permissions) |
 | `OPENSWMM_MCP_OAUTH_ISSUER` | `None` | OAuth issuer URL for JWT validation |
 | `OPENSWMM_MCP_OAUTH_AUDIENCE` | `None` | Expected OAuth audience claim |
 | `OPENSWMM_MCP_JWT_JWKS_URL` | `None` | JWKS endpoint URL for JWT signature verification |
@@ -316,9 +243,8 @@ pip install -e ".[dev,docs]"
 ### Running Tests
 
 ```bash
-pytest tests/unit/ -v
+pytest tests/unit/ -v                        # requires the compiled engine
 pytest tests/unit/ --cov=openswmm_mcp         # with coverage
-OPENSWMM_RUN_INTEGRATION=1 pytest tests/integration/ -v  # integration tests (requires engine)
 ```
 
 ### Linting
@@ -330,8 +256,14 @@ ruff format src/ tests/
 
 ### Building Docs
 
+For a docs-only environment, install the documentation requirements and the
+package without its runtime dependencies. Sphinx uses import mocks for the
+engine and optional integrations.
+
 ```bash
-sphinx-build -b html docs docs/_build/html
+python -m pip install -r docs/requirements.txt
+python -m pip install --no-deps -e .
+sphinx-build -b html -W --keep-going docs docs/_build/html
 ```
 
 The documentation site uses [PyData Sphinx Theme](https://pydata-sphinx-theme.readthedocs.io/) with [MyST Parser](https://myst-parser.readthedocs.io/) for Markdown support.
@@ -339,36 +271,25 @@ The documentation site uses [PyData Sphinx Theme](https://pydata-sphinx-theme.re
 ## Architecture
 
 ```
-                          MCP Client (Claude, etc.)
-                                    |
-                              MCP Protocol
-                                    |
-                        +-----------+-----------+
-                        |  FastMCP Root Server  |
-                        |  (openswmm-mcp)       |
-                        +-----------+-----------+
-                                    |
-          +-------+-------+--------+--------+---------+-------+--------+--------+
-          |       |       |        |        |         |       |        |        |
-     lifecycle  query  forcing  analysis  building editing hotstart spatial
-       (mcp)   (mcp)   (mcp)    (mcp)     (mcp)    (mcp)   (mcp)    (mcp)
-          |       |       |        |        |         |       |        |        |
-          +-------+-------+--------+--------+---------+-------+--------+--------+
-                                    |
-                           SessionManager
-                          /      |       \
-                     Session  Session  Session ...
-                        |
-               +--------+--------+
-               |        |        |
-            Solver   Nodes    Links   ...
-               |
-         openswmm.engine (C++ bindings)
+        MCP client (Claude, etc.)
+                  |  MCP protocol
+        FastMCP server (openswmm_mcp.server) ---- journal: one line per tool call
+                  |
+   +--------------+----------------+------------------+-------------------+
+   |              |                |                  |                   |
+ model.py      access.py       scenario.py        results.py       gym, platform,
+ open_model,   describe, find, scenarios and      timeseries,      ledger, run_python
+ run, session, get, set,       patches of a       report,          (optional)
+ save, edit    inspect, call   .gpkg project      compare, export
+   |              |                |                  |
+   +--------------+-- SessionManager (one Solver per session) --+
+                  |
+        openswmm.engine (Python API and catalog.json) -- C++ engine
 ```
 
-Each tool namespace is a separate `FastMCP` sub-server, mounted on the root server with a namespace prefix. The `SessionManager` manages concurrent simulation sessions, each wrapping an `openswmm.engine.Solver` instance and its associated domain accessors (nodes, links, subcatchments, gages, pollutants, mass balance, statistics, forcing, controls, spatial, quality, hot-start, and infrastructure).
-
-Resources and prompts are mounted without a namespace prefix to keep their URIs concise.
+The generic tools read the engine's catalog and dispatch to the live Python objects it
+describes, so there is no wrapper per engine function. See
+[the architecture page](docs/developer/architecture.md).
 
 ## Contributing
 
@@ -393,8 +314,8 @@ See [AUTHORS.md](AUTHORS.md) for the full list of contributors to this project.
 
 Apache License, Version 2.0 -- see [LICENSE](LICENSE) for the full text and [NOTICE](NOTICE) for required attribution.
 
-## Acknowledgements
+## Acknowledgments
 
-- [OpenSWMM Engine](https://github.com/HydroCouple/OpenSWMMCore) -- the next-generation SWMM computational engine
+- [OpenSWMM Engine](https://github.com/HydroCouple/openswmm.engine) -- the next-generation SWMM computational engine
 - [FastMCP](https://gofastmcp.com/) -- the Python framework for building MCP servers
 - [US EPA SWMM](https://www.epa.gov/water-research/storm-water-management-model-swmm) -- the original Storm Water Management Model on which OpenSWMM is based

@@ -1,6 +1,7 @@
 """Unit tests for GymStore JSON persistence (plan Phase 1, §7.1).
 
-Pure-Python: no engine or gym extra required. Per CLAUDE.md §4.1 all
+Pure-Python: requires the gym extra for its config models, but no engine
+simulation. Per CLAUDE.md §4.1 all
 store files are written under the reviewable ``tests/_output/`` tree.
 """
 
@@ -12,8 +13,11 @@ from pathlib import Path
 
 import pytest
 
+pytest.importorskip("openswmm_gymnasium")
+
+from openswmm_gymnasium.spec.config import EnvConfig, ObservationSpec
+
 from openswmm_mcp.errors import ToolError
-from openswmm_mcp.gym_support.config import EnvConfig, ObservationSpec
 from openswmm_mcp.gym_support.store import GymStore
 
 _OUTPUT_ROOT = Path(__file__).parents[1] / "_output" / "gym_store"
@@ -102,7 +106,7 @@ def test_corrupt_json_raises_actionable_error(store: GymStore):
     worse.write_text(json.dumps({"config": {"env_type": "nope"}}), encoding="utf-8")
     with pytest.raises(ToolError, match="corrupt or invalid"):
         store.get_config("wrong")
-    # Healthy neighbours are unaffected.
+    # Healthy neighbors are unaffected.
     assert store.get_config("ok") == _config()
 
 

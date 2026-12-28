@@ -128,8 +128,14 @@ ruff format src/ tests/
 
 ## Building Documentation
 
+For a docs-only environment, install the documentation requirements and the
+package without its runtime dependencies. Sphinx uses import mocks for the
+engine and optional integrations.
+
 ```bash
-sphinx-build -W -b html docs docs/_build/html
+python -m pip install -r docs/requirements.txt
+python -m pip install --no-deps -e .
+sphinx-build -b html -W --keep-going docs docs/_build/html
 ```
 
 Open `docs/_build/html/index.html` in a browser to preview.
@@ -161,6 +167,21 @@ Open `docs/_build/html/index.html` in a browser to preview.
    Python 3.10--3.13 on Ubuntu/macOS/Windows, and the documentation build.
 
 7. **Review:** At least one maintainer approval is required before merging.
+
+## Releasing
+
+Pushing a tag runs the whole test suite and then publishes to PyPI
+(`.github/workflows/release.yml`). PyPI takes each version only once.
+
+- **Development release**, to let others test: tag any commit
+  `v0.2.0.dev1`, then `.dev2` and so on. The committed version must be `0.2.0` or a
+  development version of it; the number comes from the tag, so there is nothing to commit.
+  Testers install it with `pip install "openswmm.mcp==0.2.0.dev1"`.
+- **Release**: commit the version in `pyproject.toml`, `src/openswmm_mcp/__init__.py` and
+  `docs/conf.py`, then tag that commit `v0.2.0`.
+
+A tag that does not fit the committed version fails before anything is built. To rehearse,
+run the Release workflow by hand on a branch: it builds and tests, and publishes nothing.
 
 ## Reporting Issues
 

@@ -1,10 +1,17 @@
 """Sphinx configuration for the OpenSWMM MCP Server documentation."""
 
+import os
+import sys
+from contextlib import ExitStack
+from importlib import import_module
+
+from sphinx.ext.autodoc.mock import mock
+
 project = "OpenSWMM MCP Server"
 copyright = "2026, Caleb Buahin"
 author = "Caleb Buahin"
-version = "0.1.0"
-release = "0.1.0"
+version = "0.2.0"
+release = "0.2.0.dev0"
 
 extensions = [
     "sphinx.ext.autodoc",
@@ -13,24 +20,23 @@ extensions = [
     "sphinx.ext.intersphinx",
     "sphinx.ext.viewcode",
     "myst_parser",
+    "sphinx_epytext",  # Gym support API docstrings use epytext.
 ]
 
 templates_path = ["_templates"]
 exclude_patterns = [
     "_build",
-    # Internal work-plan / handoff docs kept in the repo but not published.
-    "CLOUD_OFFLOADING_PLAN.md",
-    "developer/CONTROL_CURVE_TEST_HANDOFF.md",
-    "developer/CONTROL_CURVE_VERIFICATION_RESULTS.md",
-    "developer/GYMNASIUM_INTEGRATION_PLAN.md",
-    "developer/GYM_TEST_RUN_INSTRUCTIONS.md",
-    "developer/MCP_GAP_CLOSURE_TEST_INSTRUCTIONS.md",
-    "developer/V1_MIGRATION_PLAN.md",
+    # Plans, handoffs, test instructions and verification write-ups are working
+    # records: not committed, and not published if present in a local checkout.
+    "*_PLAN*.md",
+    "**/*_PLAN*.md",
+    "**/*HANDOFF*.md",
+    "**/*VERIFICATION*.md",
+    "**/*_INSTRUCTIONS.md",
 ]
 
 html_theme = "pydata_sphinx_theme"
 html_theme_options = {
-    "github_url": "https://github.com/HydroCouple/openswmm.mcp",
     "show_toc_level": 2,
     "logo": {
         "image_light": "../images/hydrocouplecomposer.png",
@@ -56,6 +62,7 @@ intersphinx_mapping = {
 }
 
 # MyST
+myst_fence_as_directive = ["mermaid"]
 myst_enable_extensions = ["colon_fence", "deflist"]
 source_suffix = {".rst": "restructuredtext", ".md": "markdown"}
 
@@ -68,5 +75,44 @@ autosummary_generate = True
 # redeclare the abstract members of Backend).
 suppress_warnings = ["ref.python", "duplicate"]
 
-# Don't fail if openswmm C extensions aren't installed
-autodoc_mock_imports = ["openswmm", "openswmm.engine", "fastmcp"]
+# Documentation imports the Python API without the compiled engine or optional integrations.
+autodoc_mock_imports = ["openswmm", "fastmcp", "openswmm_gymnasium"]
+
+# The server checks catalog compatibility at import time. Keep the engine mock
+# alive across autodoc imports and give it the minimum revision and schema expected by
+# openswmm_mcp.catalog (MIN_CATALOG_REVISION, MIN_CATALOG_SCHEMA); no engine methods run in
+# this build.
+_docs_mocks = ExitStack()
+_docs_mocks.enter_context(mock(["openswmm"]))
+_engine = import_module("openswmm.engine")
+_catalog = _engine.catalog
+_catalog.revision = lambda: 2
+_catalog.load = lambda: {"schema": 2}  # openswmm_mcp.catalog.MIN_CATALOG_SCHEMA
+_engine.catalog = _catalog
+
+
+def setup(app):
+    app.connect("build-finished", lambda app, exception: _docs_mocks.close())
+
+
+# -- HydroCouple documentation theme ---------------------------------------
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "_hydrocouple"))
+import hydrocouple_theme  # noqa: E402
+
+hydrocouple_theme.configure(
+    globals(),
+    manual_id="openswmm.mcp",
+    project_label="OpenSWMM MCP",
+    repository="https://github.com/HydroCouple/openswmm.mcp",
+    hero={
+        "kicker": "OpenSWMM MCP Server",
+        "title": "Storm water modeling for AI assistants",
+        "lede": "The server exposes the OpenSWMM engine through the Model Context Protocol, so "
+                "an MCP client can open, run, query and edit SWMM models and read their results.",
+        "actions": [
+            {"label": "Get started", "url": "getting-started/quickstart", "style": "solid"},
+            {"label": "API reference", "url": "api/index", "style": "ghost"},
+            {"label": "Engine Python manual", "url": "https://www.hydrocouple.org/openswmm.engine/python/", "style": "ghost"},
+        ],
+    },
+)

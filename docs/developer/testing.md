@@ -1,171 +1,76 @@
 # Testing
 
-The OpenSWMM MCP Server uses [pytest](https://docs.pytest.org/) with
-`pytest-asyncio` for its test suite. Tests are divided into unit tests
-(which use a mock engine) and integration tests (which require the compiled
-`openswmm` engine).
+Tests use [pytest](https://docs.pytest.org/) with `pytest-asyncio` and drive the
+real, compiled `openswmm` engine; there is no mock engine. `tests/conftest.py`
+imports `openswmm.engine` unconditionally, so a missing engine fails the suite
+rather than skipping it.
 
-## Test Layout
+## Layout
 
 ```
 tests/
-  __init__.py
-  conftest.py                       # Shared fixtures, mock patching, MCP client
-  data/                             # Sample .inp files
+  conftest.py                   # imports the engine (fail, don't skip)
+  data/site_drainage_example.inp
   unit/
-    __init__.py
-    conftest.py                     # Unit-level fixtures
-    data/                           # Unit-test fixtures
-    test_session.py                 # SessionManager create/get/close/list
-    test_lifecycle.py               # open_model, run_simulation, step, close
-    test_query.py                   # get_node/link/subcatch/gage_info, find_elements
-    test_forcing.py                 # set_forcing, clear_forcing, state guards
-    test_controls.py                # control rules
-    test_analysis.py                # statistics, mass balance, time series
-    test_analysis_output_reader.py  # output-reader breadth (snapshot/series/attr)
-    test_building.py                # create_model, add_node/link/subcatch, validate
-    test_editing.py                 # cascade-delete, type conversion, renames
-    test_nodes.py                   # nodes_* fine-grained accessors
-    test_links.py                   # links_* fine-grained accessors
-    test_subcatchments.py           # subcatchments_* fine-grained accessors
-    test_inflows.py                 # external / DWF / RDII / hydrographs
-    test_infrastructure.py          # transects / streets / inlets / LIDs
-    test_tables.py                  # time series / curves / patterns
-    test_hotstart.py                # save/load hotstart, clone, saves_*
-    test_spatial_quality.py         # coordinates, quality, treatment, geometry
-    test_geopackage_tools.py        # geopackage_* tools
-    test_twod.py                    # twod_* 2D-surface tools (twod_parking_lot.inp fixture)
-    test_model_userflags_schema.py  # model_userflag_* schema/value + model_file_path_* tools
-    test_forcing_climate.py         # forcing_get_climate_evap_rate
-    test_backend_dispatch.py        # openswmm vs legacy backend selection
-    test_phase2_wave2.py            # Phase-2 wave-2 regression set
-    test_resources.py               # All 9 swmm:// resources
-    test_prompts.py                 # All 7 prompts
-    test_auth.py                    # OAuth, JWT, MultiAuth, stdio bypass
-  integration/
-    __init__.py
-    conftest.py                     # Real engine fixtures, --run-integration gate
-    test_end_to_end.py              # Full open -> run -> query -> close
+    conftest.py                 # output_dir, inp_path, session_manager, tools (in-memory client)
+    data/                       # site_drainage_model.inp, twod_example.inp, street_inlet_junction.inp
+    test_server_budget.py       # tool count and definition size caps; toolsets; run_python gating;
+                                #   a real stdio handshake, launched as a desktop client would
+    test_catalog_contract.py    # every catalogued field readable via get; writable scalars round-trip
+    test_method_contract.py     # every catalogued method callable with the catalog's signature
+    test_skill_walkthroughs.py  # each bundled skill's tool sequence, end to end
+    test_dispatch_contract.py   # hand-kept lists (standalone targets, refused solver members) match
+                                #   the catalog; renamed paths still resolve
+    test_docs_inventory.py      # tool, action, prompt, skill and setting lists in the docs match the code
+    test_describe_snapshot.py   # describe() matches data/describe_snapshot.json; the docs were
+                                #   checked against the engine's catalog revision
+    test_open_modes.py          # .gpkg projects and partial opens
+    test_scenario.py            # scenarios, revisions and patches of a project
+    test_workflows.py           # open/run/report/timeseries/compare/export/save/session/edit/call
+    test_code_and_resources.py  # run_python, resources, prompts, skills name only real tools/fields
+    test_skills_installed.py    # skills in the per-user component folder: checks, names, label
+    test_skills_manifest.py     # each bundled skill's declared tools; the registry manifest
+    test_gym_*.py               # gym config/registry/store/envs/jobs/runs/scoring
+    test_auth.py                # OAuth, JWT, MultiAuth, stdio bypass
 ```
 
-## Mock Backend Pattern
+Everything a test writes lands under `tests/_output/<module>/<test>/`, which
+is replaced on each run and left in place for review.
 
-Unit tests avoid depending on the compiled `openswmm` C extensions by
-swapping the engine-agnostic `Backend` for an in-memory fake.  The
-shared fixtures live in `tests/conftest.py` and the unit-level
-`tests/unit/conftest.py`; together they hand each test an MCP `Client`
-wired to a server whose backend is a controllable state machine
-returning deterministic data for a small synthetic network.
+## Calling tools
 
-Tests should depend on the **backend abstraction** rather than on
-specific engine classes (`Solver`, `Nodes`, …) — that way they
-exercise the same code path for both the OpenSWMM v6 and legacy
-backends.  See `test_backend_dispatch.py` for the dual-backend
-coverage pattern.
-
-## In-Memory MCP Client
-
-FastMCP provides a `Client(transport=mcp)` that connects directly to the
-server object in memory, without requiring a subprocess or network socket.
-This makes tests fast and deterministic.
+The `tools` fixture connects an in-memory FastMCP `Client` to a fresh core
+server whose working directory is the test's output folder:
 
 ```python
-from fastmcp import Client
-
-@pytest.fixture
-async def mcp_client(mock_engine):
-    from openswmm_mcp.server import mcp
-    async with Client(transport=mcp) as client:
-        yield client
+async def test_flooding(tools, inp_path):
+    await tools("open_model", path=inp_path)
+    await tools("run", session_id="default")
+    rows = (await tools("report", session_id="default", name="flooding"))["rows"]
 ```
 
-Tools are invoked via:
-
-```python
-result = await client.call_tool("lifecycle_open_model", {
-    "inp_path": "/tmp/test.inp",
-    "session_id": "test",
-})
-```
-
-## Running Unit Tests
+## Running
 
 ```bash
-# Basic run
-pytest tests/unit/ -v
-
-# With coverage
-pytest tests/unit/ -v --cov=openswmm_mcp --cov-report=term-missing
-
-# Single test file
-pytest tests/unit/test_lifecycle.py -v
-
-# Single test function
-pytest tests/unit/test_lifecycle.py::test_open_model_success -v
+pytest tests/unit -q                  # full suite (needs the compiled engine)
+pytest tests/unit -q -k "not gym"     # without the gym extra
 ```
 
-## Running Integration Tests
+CI builds the engine at the commit pinned in `.github/workflows/unit_testing.yml`.
+After moving that pin, run `python scripts/describe_snapshot.py --write` and review
+the diff of `tests/unit/data/describe_snapshot.json`: it is what clients gained and
+lost. If the engine's catalog revision rose, check the docs, skills and prompts for
+renamed paths, then raise `DOCS_CATALOG_REVISION` in `openswmm_mcp/catalog.py`.
+Every Monday, `.github/workflows/engine_tip.yml` runs the same comparison and the
+unit tests against the tip of the engine's `swmm6_rel` branch, so a coming change
+shows up before the pin moves.
 
-Integration tests require a working `openswmm` engine installation and
-are **skipped by default**.  The integration suite has its own
-`tests/integration/conftest.py` that gates collection on either a
-CLI flag or an environment variable — whichever is more convenient.
 
-CLI flag:
+## Coverage means dispatch, not every numerical scenario
 
-```bash
-pytest --run-integration tests/integration/ -v
-```
-
-Environment variable (any truthy value):
-
-```bash
-OPENSWMM_RUN_INTEGRATION=1 pytest tests/integration/ -v
-```
-
-Without either of these, the integration tests are collected as
-*skipped* with a clear message: *"Pass --run-integration or set
-OPENSWMM_RUN_INTEGRATION=1 to enable."*
-
-Integration tests use the bundled SWMM example inputs and exercise the
-real engine through a full open-step-query-run-close cycle.
-
-## Test Configuration
-
-The `pyproject.toml` configures pytest:
-
-```toml
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-addopts = "-v --tb=short"
-```
-
-`asyncio_mode = "auto"` is set in the project's `pytest-asyncio`
-configuration; `pytest-asyncio` is a hard `[dev]` dependency.
-
-## Writing New Tests
-
-1. **Unit tests** go in `tests/unit/test_<module>.py`.
-2. Use the `mcp_client` fixture for tool invocations.
-3. Use `mock_engine` for engine isolation.
-4. Assert on the tool result's content (parsed from the MCP response).
-5. Test both success and error paths (invalid state, missing elements, etc.).
-
-Example:
-
-```python
-async def test_close_model(mcp_client):
-    # First open a model
-    await mcp_client.call_tool("lifecycle_open_model", {
-        "inp_path": "/tmp/test.inp",
-    })
-
-    # Close it
-    result = await mcp_client.call_tool("lifecycle_close_model", {})
-    assert result["status"] == "closed"
-```
-
-## Coverage Target
-
-The project targets 80 %+ code coverage on the `openswmm_mcp` package.
-Coverage is tracked via `pytest-cov` and uploaded to Codecov in CI.
+Run `test_catalog_contract.py`, `test_method_contract.py` and `test_gym_envs.py`
+against the same rebuilt engine used by the server. The method contract includes
+expected validation/lifecycle refusals; passing it does not mean every method
+completed a physically meaningful simulation. Keep successful model-specific
+round trips for newly added tables, forcing, persistence and optional features.
+The catalog must be regenerated in the engine repository before these checks.

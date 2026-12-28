@@ -4,13 +4,16 @@ build-backend = "hatchling.build"
 
 [project]
 name = "openswmm.mcp"
-version = "0.1.0.dev0"
+version = "0.2.0.dev0"
 description = "MCP server for the OpenSWMM stormwater engine"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.10"
 authors = [
+    { name = "Caleb Buahin", email = "caleb.buahin@gmail.com" },
+]
+maintainers = [
     { name = "Caleb Buahin", email = "caleb.buahin@gmail.com" },
 ]
 classifiers = [
@@ -24,18 +27,37 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Hydrology",
 ]
 dependencies = [
-    "fastmcp[tasks]>=3.0",
+    "fastmcp[auth]>=3.2,<4",
     "pydantic>=2.0",
     "pydantic-settings>=2.0",
     "numpy>=1.21",
+    # The handle-based v6 engine with its API catalog (openswmm.engine.catalog). 6.0.0a4.dev3
+    # lacks Solver.open_error_locations.
+    "openswmm>=6.0.0a4.dev5",
+    # Fit metrics for compare (openswmm_gymnasium.rewards.fit); its base install needs only
+    # gymnasium and numpy beyond the engine. 0.1.0.dev2: behavioral sets, prediction bands
+    # and decision_values (gym_score, platform derive).
+    "openswmm.gymnasium>=0.1.0.dev2",
 ]
 
 [project.optional-dependencies]
-engine = [
-    "openswmm",
-]
 gym = [
-    "openswmm.gymnasium",
+    # 0.1.0.dev1: evaluate_decisions, apply_decisions and the study manifest; 0.1.0.dev2:
+    # behavioral sets, prediction bands and discrete dimensions.
+    "openswmm.gymnasium[spec]>=0.1.0.dev2",
+]
+# The platform toolset: contracts, client and packaging (the platform's base install).
+platform = [
+    "hydrocouple.platform>=0.1.0.dev0",
+]
+# platform_finding: the water ontology's loader and verifier (an editable checkout for now).
+ontology = [
+    "water-ontology>=0.2.0",
+]
+# Spatial queries for the ledger toolset (buffer search, nearest, reprojection).
+ledger = [
+    "shapely>=2.0",
+    "pyproj>=3.4",
 ]
 dev = [
     "pytest>=7.0",
@@ -48,6 +70,7 @@ docs = [
     "pydata-sphinx-theme>=0.15",
     "myst-parser>=3.0",
     "sphinx-autodoc-typehints",
+    "sphinx-epytext>=0.0.4",
 ]
 
 [project.scripts]
