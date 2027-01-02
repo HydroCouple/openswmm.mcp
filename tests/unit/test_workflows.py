@@ -283,3 +283,21 @@ async def test_author_with_the_builder(tools, output_dir):
     opened = await tools("open_model", path=str(output_dir / "built.inp"), session_id="run")
     assert opened["counts"] == {"link": 1, "node": 2}
     assert (await tools("run", session_id="run"))["finished"]
+
+
+async def test_one_lid_report_file_is_named_through_the_builder(tools):
+    """`[REPORT] LID_REPORT` (engine issue 127): one detailed report file for every LID unit."""
+    await tools("open_model", session_id="b")
+    roles = (await tools("describe", topic="enum:FilePathRole"))["members"]
+    assert roles["LID_REPORT_ALL"] == 14
+
+    async def ask(tool, method, **args):
+        return await tools(tool, session_id="b", target="builder", method=method, args=args)
+
+    assert (await ask("inspect", "get_option", key="RPT_LID_REPORT"))["result"] == "NONE"
+    await ask("call", "set_option", key="RPT_LID_REPORT", value="lid_units.txt")
+    assert (await ask("inspect", "get_option", key="RPT_LID_REPORT"))["result"] == "lid_units.txt"
+    path = (await ask("inspect", "get_file_path", role=roles["LID_REPORT_ALL"]))["result"]
+    assert "lid_units.txt" in json.dumps(path)
+    await ask("call", "set_option", key="RPT_LID_REPORT", value="NONE")
+    assert (await ask("inspect", "get_option", key="RPT_LID_REPORT"))["result"] == "NONE"

@@ -758,7 +758,8 @@ async def test_overland_flood_mapping(tools, inp_path, output_dir):
         )
         assert about["result"]["units"] == unit
 
-    # 5-6. The product of the maxima bounds the product at every report time from above.
+    # 5-6. The product of the maxima bounds the product at every report time from above, to 0.2 %:
+    # the engine samples the maxima about every 30 s, so a report time can fall on a higher value.
     ids = [str(i) for i in range(n_cells)]
     series = {}
     for variable in ("depth", "vx", "vy"):
@@ -773,15 +774,15 @@ async def test_overland_flood_mapping(tools, inp_path, output_dir):
             continue
         speed = np.hypot(series["vx"][i], series["vy"][i])
         lower = float(np.nanmax(series["depth"][i] * speed))
-        assert lower <= d * v * (1 + 1e-6)
+        assert lower <= d * v * (1 + 2e-3)
         assert _hazard(d, v, lower) <= _hazard(d, v, d * v)
         classes[i] = _hazard(d, v, d * v)
     assert classes and max(classes.values()) >= 4  # 0.78 m deep at up to 3.8 m/s
 
-    # 7-8. Extent, and what feeds it.
+    # 7-8. Extent, and what feeds it: rain and the boundary. J1 fills to its rim and spills nothing.
     flooded = sum(cells["area"][i] for i in classes)
     assert 0 < flooded <= sum(cells["area"]) == pytest.approx(400.0)
-    assert (await tools("report", session_id="s", name="flooding", top=4))["rows"]
+    assert (await tools("report", session_id="s", name="flooding", top=4))["rows"] == []
 
     # Step 4's other way, for a model without a results file: stop short of the end.
     text = inp.read_text(encoding="utf-8")

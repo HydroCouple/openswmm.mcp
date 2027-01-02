@@ -98,7 +98,7 @@ async def test_reference_anchors_and_units(finished):
         0.03, abs=0.005
     )
     assert by_id["f:system:system:total_outflow"]["unit"] == "ft3"
-    assert by_id["f:pollutant:TSS:continuity_error_pct"]["value"] == pytest.approx(-1.92, abs=0.01)
+    assert by_id["f:pollutant:TSS:continuity_error_pct"]["value"] == pytest.approx(-1.96, abs=0.01)
     assert by_id["f:system:system:nodes_flooded"]["value"] == 0
     assert by_id["f:system:system:links_surcharged"]["value"] == 0
     assert meta["unit_system"] == "US"

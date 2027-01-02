@@ -66,6 +66,12 @@ version is now `0.2.0.dev0`.
 - `call` runs `Solver.set_run_controller`, which names what drives a run, and
   `Solver.set_run_series`, which adds the RDII or land use series to the next run without
   changing the model. Call it after any edits: a run that rebuilds an edited model forgets it.
+- **One detailed LID report file** (HydroCouple/openswmm.engine#127). The engine pin moves to
+  e9f0a267. `describe('enum:FilePathRole')` lists `LID_REPORT_ALL`, the one file that
+  `[REPORT] LID_REPORT` names for every LID unit: it is the option `RPT_LID_REPORT`, and
+  `get_file_path` and `set_file_path` take its role. `SERIES LID` now holds the twelve values of
+  a detailed report row, which the output's `report_series` lists. `call` also reaches
+  `geopackage.run_surface_file`.
 - **Particle tracking over 2D results.** `call` reaches the engine's `particle_tracker` and
   `particle_trace` targets. The tracker is a job the session keeps between calls: add
   sources (a `ParticleSource` is passed as JSON, e.g. `{"kind": "POINT", "points": [[x, y]]}`)
